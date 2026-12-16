@@ -1,3 +1,4 @@
+import { drawDisplay } from "./display";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -357,40 +358,13 @@ export function model() {
   box(m, [0, 79, 0], [171, 110, 9], "#191a1d", 3);
   box(m, [0, 80, 4], [168, 105, 2.5], "#303135", 1);
   box(m, [0, 80, 5.3], [163, 99, 1], "#090a0c");
-  const screen = paint(1024, 624, (c) => {
-    const gr = c.createLinearGradient(0, 0, 320, 624);
-    gr.addColorStop(0, "#28292c");
-    gr.addColorStop(1, "#101114");
-    c.fillStyle = gr;
-    c.fillRect(0, 0, 1024, 624);
-    c.fillStyle = "#08090a";
-    c.beginPath();
-    c.roundRect(404, 13, 216, 598, 104);
-    c.fill();
-  });
-  plane(m, [0, 80, 5.9], 162, 98, screen, true);
-  const lights = ["#30A46C", "#FFB224", "#E5484D"].map((color, i) => {
-    const y = 50 + i * 30;
-    cyl(m, [0, y, 6], 13.8, 0.55, "#333539", true);
-    const bulb = plane(
-      m,
-      [0, y, 6.35],
-      26,
-      26,
-      paint(256, 256, (c) => {
-        c.fillStyle = color;
-        c.beginPath();
-        c.arc(128, 128, 128, 0, 7);
-        c.fill();
-        c.fillStyle = "#ffffff48";
-        for (let x = 0; x < 256; x += 6)
-          for (let y = 0; y < 256; y += 6)
-            if (Math.hypot(x - 128, y - 128) < 126) c.fillRect(x, y, 2, 2);
-      }),
-      true,
-    );
-    return bulb;
-  });
+
+  const screen = paint(810, 490, (c) => drawDisplay(c, 0));
+  plane(m, [0, 80, 5.9], 162, 98, screen, true).material.toneMapped = false;
+  const setBars = (count: number) => {
+    drawDisplay(screen.image.getContext("2d")!, count);
+    screen.needsUpdate = true;
+  };
   box(m, [74, 26.7, 4.6], [2, 0.65, 0.4], white);
   const vga = group(0, 0, 0);
   d.add(vga);
@@ -425,5 +399,5 @@ export function model() {
   }
   const parts = [d, b, mics, m, jumpers, vga];
   parts.forEach((g, i) => (g.userData.part = i));
-  return { root, lights, parts };
+  return { root, setBars, parts };
 }

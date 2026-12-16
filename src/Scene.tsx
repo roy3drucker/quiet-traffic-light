@@ -8,10 +8,10 @@ import { OrthographicCamera } from "@react-three/drei";
 import { useEffect, useMemo, useRef } from "react";
 import { MathUtils, Mesh, Object3D, Vector3 } from "three";
 import { model } from "./model";
-import type { Signal } from "./audio";
+
 export type SceneProps = {
   parts: boolean[];
-  signal: Signal;
+  bars: number;
   selected: number | null;
   hover: number | null;
   pick: (n: number) => void;
@@ -28,7 +28,7 @@ const anchors = [
 ];
 function Rig({
   parts: shown,
-  signal,
+  bars,
   selected,
   hover,
   pick,
@@ -38,7 +38,7 @@ function Rig({
   ready,
   fail,
 }: SceneProps) {
-  const { root, lights, parts } = useMemo(model, []);
+  const { root, setBars, parts } = useMemo(model, []);
   const { size, gl } = useThree();
   const angle = useRef(0),
     tilt = useRef(0),
@@ -97,12 +97,8 @@ function Rig({
           obj.material.emissive.setHex(highlight ? 0x102958 : 0);
       });
     });
-    lights.forEach(
-      (lamp, i) =>
-        (lamp.material.opacity =
-          signal === i ? 1 : signal === -1 ? 0.29 : 0.07),
-    );
-  }, [parts, shown, signal, lights, selected, hover]);
+  }, [parts, shown, selected, hover]);
+  useEffect(() => setBars(bars), [setBars, bars]);
   useFrame(({ camera }, dt) => {
     if (first.current) {
       first.current = false;

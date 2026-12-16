@@ -384,6 +384,11 @@ canvas:active {
   margin: auto;
   container-type: size;
 }
+.fallback canvas {
+  cursor: default;
+  pointer-events: none;
+}
+.fallback canvas,
 .fallback img {
   position: absolute;
   inset: 0;

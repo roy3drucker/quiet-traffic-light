@@ -1,3 +1,4 @@
+import { drawDisplay, segmentCount } from "./display";
 import {
   Component,
   lazy,
@@ -63,6 +64,27 @@ class Boundary extends Component<{ children: ReactNode; fail: () => void }> {
   render() {
     return this.state.error ? null : this.props.children;
   }
+}
+
+function FlatMonitor({ bars }: { bars: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = canvas.current!.getContext("2d")!;
+    // Project the same display onto the front plane of the pre-rendered monitor.
+    ctx.setTransform(610.2 / 810, 102.8 / 810, 0, 345.72 / 490, 458.14, 97.47);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, 810, 490);
+    ctx.clip();
+    drawDisplay(ctx, bars);
+    ctx.restore();
+  }, [bars]);
+  return (
+    <>
+      <img src={assets + "screen.webp"} alt="" />
+      <canvas width={1360} height={1080} ref={canvas} />
+    </>
+  );
 }
 function App() {
   const [parts, setParts] = useState(full),
@@ -369,17 +391,19 @@ function App() {
               <div className="fallback">
                 {[5, 3, 1, 0, 2, 4].map(
                   (i) =>
-                    parts[i] && (
+                    parts[i] &&
+                    (i === 3 ? (
+                      <FlatMonitor
+                        key={i}
+                        bars={segmentCount(running ? level : -1)}
+                      />
+                    ) : (
                       <img
                         key={i}
-                        src={
-                          assets +
-                          (i === 3 ? "screen" + signal : "layer" + i) +
-                          ".webp"
-                        }
+                        src={assets + ("layer" + i) + ".webp"}
                         alt=""
                       />
-                    ),
+                    )),
                 )}
               </div>
             )}
@@ -388,7 +412,7 @@ function App() {
                 <Suspense fallback={null}>
                   <Scene
                     parts={parts}
-                    signal={signal}
+                    bars={segmentCount(running ? level : -1)}
                     selected={selected}
                     hover={hover}
                     pick={pick}
