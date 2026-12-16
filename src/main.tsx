@@ -1,3 +1,4 @@
+import type { Signal } from "./audio";
 import { drawDisplay, segmentCount } from "./display";
 import {
   Component,
@@ -66,7 +67,7 @@ class Boundary extends Component<{ children: ReactNode; fail: () => void }> {
   }
 }
 
-function FlatMonitor({ bars }: { bars: number }) {
+function FlatMonitor({ bars, signal }: { bars: number; signal: Signal }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = canvas.current!.getContext("2d")!;
@@ -76,9 +77,9 @@ function FlatMonitor({ bars }: { bars: number }) {
     ctx.beginPath();
     ctx.rect(0, 0, 810, 490);
     ctx.clip();
-    drawDisplay(ctx, bars);
+    drawDisplay(ctx, bars, signal);
     ctx.restore();
-  }, [bars]);
+  }, [bars, signal]);
   return (
     <>
       <img src={assets + "screen.webp"} alt="" />
@@ -396,6 +397,7 @@ function App() {
                       <FlatMonitor
                         key={i}
                         bars={segmentCount(running ? level : -1)}
+                        signal={signal}
                       />
                     ) : (
                       <img
@@ -413,6 +415,7 @@ function App() {
                   <Scene
                     parts={parts}
                     bars={segmentCount(running ? level : -1)}
+                    signal={signal}
                     selected={selected}
                     hover={hover}
                     pick={pick}

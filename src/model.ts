@@ -1,3 +1,4 @@
+import type { Signal } from "./audio";
 import { drawDisplay } from "./display";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -355,17 +356,25 @@ export function model() {
   shadow(m, 95, 48, 0);
   box(m, [0, 2, 0], [83, 4, 45], "#292a2d", 1.9);
   box(m, [0, 23, -4], [15, 42, 10], black, 1.8);
-  box(m, [0, 79, 0], [171, 110, 9], "#191a1d", 3);
-  box(m, [0, 80, 4], [168, 105, 2.5], "#303135", 1);
-  box(m, [0, 80, 5.3], [163, 99, 1], "#090a0c");
 
-  const screen = paint(810, 490, (c) => drawDisplay(c, 0));
-  plane(m, [0, 80, 5.9], 162, 98, screen, true).material.toneMapped = false;
-  const setBars = (count: number) => {
-    drawDisplay(screen.image.getContext("2d")!, count);
+  const head = group(0, 80, 0);
+  m.add(head);
+  box(head, [0, -1, 0], [171, 110, 9], "#191a1d", 3);
+  box(head, [0, 0, 4], [168, 105, 2.5], "#303135", 1);
+  box(head, [0, 0, 5.3], [163, 99, 1], "#090a0c");
+  const screen = paint(810, 490, (c) => drawDisplay(c, 19));
+  plane(head, [0, 0, 5.9], 162, 98, screen, true).material.toneMapped = false;
+  const paintFace = (
+    count: number,
+    signal: Signal,
+    x: number,
+    y: number,
+    anger: number,
+  ) => {
+    drawDisplay(screen.image.getContext("2d")!, count, signal, x, y, anger);
     screen.needsUpdate = true;
   };
-  box(m, [74, 26.7, 4.6], [2, 0.65, 0.4], white);
+  box(head, [74, -53.3, 4.6], [2, 0.65, 0.4], white);
   const vga = group(0, 0, 0);
   d.add(vga);
   box(vga, [41, 7, -52], [27, 13, 19], "#17191c", 2);
@@ -399,5 +408,5 @@ export function model() {
   }
   const parts = [d, b, mics, m, jumpers, vga];
   parts.forEach((g, i) => (g.userData.part = i));
-  return { root, setBars, parts };
+  return { root, head, paintFace, parts };
 }

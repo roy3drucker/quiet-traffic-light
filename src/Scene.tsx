@@ -1,3 +1,5 @@
+import { CursorRig } from "./CursorRig";
+import type { Signal } from "./audio";
 import {
   Canvas,
   useFrame,
@@ -12,6 +14,7 @@ import { model } from "./model";
 export type SceneProps = {
   parts: boolean[];
   bars: number;
+  signal: Signal;
   selected: number | null;
   hover: number | null;
   pick: (n: number) => void;
@@ -22,13 +25,14 @@ export type SceneProps = {
   fail: () => void;
 };
 const anchors = [
-  [-75, 92, 6],
+  [-75, 12, 6],
   [0, 16, 0],
   [8, 5, 12],
 ];
 function Rig({
   parts: shown,
   bars,
+  signal,
   selected,
   hover,
   pick,
@@ -38,7 +42,7 @@ function Rig({
   ready,
   fail,
 }: SceneProps) {
-  const { root, setBars, parts } = useMemo(model, []);
+  const { root, head, paintFace, parts } = useMemo(model, []);
   const { size, gl } = useThree();
   const angle = useRef(0),
     tilt = useRef(0),
@@ -92,13 +96,13 @@ function Rig({
     parts.forEach((part, i) => {
       part.visible = shown[i];
       const highlight = i === hover || i === selected;
-      part.children.forEach((obj) => {
+      [...part.children, ...(i === 3 ? head.children : [])].forEach((obj) => {
         if (obj instanceof Mesh && obj.material.emissive)
           obj.material.emissive.setHex(highlight ? 0x102958 : 0);
       });
     });
-  }, [parts, shown, selected, hover]);
-  useEffect(() => setBars(bars), [setBars, bars]);
+  }, [head, parts, shown, selected, hover]);
+
   useFrame(({ camera }, dt) => {
     if (first.current) {
       first.current = false;
@@ -115,12 +119,12 @@ function Rig({
     );
     camera.lookAt(8, 54, 0);
     camera.updateMatrixWorld();
-    root.updateMatrixWorld();
+    root.updateWorldMatrix(true, true);
     const gap = Math.min(112, size.width * 0.125);
     pins.current.forEach((pin, i) => {
       const point = points[i]
         .set(...(anchors[i] as [number, number, number]))
-        .applyMatrix4(parts[[3, 2, 0][i]].matrixWorld)
+        .applyMatrix4((i === 0 ? head : parts[i === 1 ? 2 : 0]).matrixWorld)
         .project(camera);
       const x = ((1 + point.x) * size.width) / 2,
         y = ((1 - point.y) * size.height) / 2;
@@ -165,7 +169,15 @@ function Rig({
       <hemisphereLight intensity={1.85} color="#fffdfa" groundColor="#aaa8aa" />
       <directionalLight position={[-240, 400, 140]} intensity={2.05} />
       <directionalLight position={[300, 100, -150]} intensity={1.1} />
-      <primitive object={root} onClick={click} raycast={() => null} />
+      <CursorRig
+        head={head}
+        bars={bars}
+        signal={signal}
+        manual={rotate}
+        paint={paintFace}
+      >
+        <primitive object={root} onClick={click} raycast={() => null} />
+      </CursorRig>
     </>
   );
 }
