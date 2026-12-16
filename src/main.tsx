@@ -313,6 +313,11 @@ function App() {
         "row " + (parts[i] ? "added " : "") + (selected === i ? "selected" : "")
       }
       key={i}
+      style={
+        {
+          "--part": "url(" + assets + "part" + i + ".webp)",
+        } as React.CSSProperties
+      }
       onMouseEnter={() => highlight(i)}
       onMouseLeave={() => highlight(null)}
     >
