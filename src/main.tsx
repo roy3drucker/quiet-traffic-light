@@ -26,7 +26,6 @@ import {
   SlidersHorizontalIcon,
   TrashIcon,
   ArrowsClockwiseIcon,
-  DresserIcon,
   CubeIcon,
   ChalkboardTeacherIcon,
   MagnifyingGlassPlusIcon,
@@ -322,14 +321,6 @@ function App() {
         onClick={() => pick(i)}
         aria-pressed={i < 4 ? selected === i : parts[i]}
       >
-        <span className="bin">
-          <img
-            width="72"
-            height="54"
-            src={assets + "part" + i + ".webp"}
-            alt=""
-          />
-        </span>
         <span className="tag">
           <span className="ticket">
             {names[i]}
@@ -426,10 +417,7 @@ function App() {
       >
         <aside id="parts" className={panel ? "expanded" : ""}>
           <div className="panelHeading">
-            <h2>
-              <DresserIcon />
-              ארון רכיבים
-            </h2>
+            <h2>ארון רכיבים</h2>
             <button
               className="empty"
               aria-label="ניקוי משטח העבודה"
@@ -589,7 +577,7 @@ function App() {
                 <span className="room-photo">
                   <img
                     src={classroom}
-                    alt="כיתה 43 עם מערכת רמזור שקט על שולחן המרצה"
+                    alt="כיתה עם מערכת רמזור שקט על שולחן המרצה"
                   />
                   <img className="desk" src={equipment} alt="" />
                   <FlatMonitor room level={level} signal={signal} />
