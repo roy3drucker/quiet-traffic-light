@@ -1051,3 +1051,11 @@ aside#parts {
 #parts.expanded + .bench .open {
   visibility: hidden;
 }
+aside#parts::before {
+  content: "";
+  position: absolute;
+  inset: 4% 3% 2%;
+  background: #f7f0ea;
+  border-radius: 12px;
+  z-index: -1;
+}
