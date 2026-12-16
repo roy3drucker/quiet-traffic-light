@@ -202,54 +202,6 @@ h2 svg {
 .open {
   display: none;
 }
-.list h2 {
-  border-top: 1px solid var(--edge);
-  margin-top: 12px;
-  padding-top: 18px;
-  margin-bottom: 6px;
-}
-.row {
-  min-height: clamp(64px, 9.1vh, 93px);
-  border-radius: 12px;
-  border: 1px solid transparent;
-  padding: 2px 0;
-}
-.row:hover {
-  background: #f4f7fc;
-}
-.row.selected {
-  border-color: #9eb9ff;
-  background: #edf3ff;
-}
-.choose {
-  flex: 1;
-  justify-content: flex-start;
-  text-align: start;
-  align-self: stretch;
-  padding: 4px 6px;
-  gap: 14px;
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.18;
-  border-radius: 10px;
-}
-.choose img {
-  width: clamp(56px, 4.7vw, 76px);
-  height: 54px;
-  object-fit: contain;
-  transition: transform 0.2s;
-}
-.choose:hover img {
-  transform: scale(1.08);
-}
-.choose small {
-  display: block;
-  text-align: right;
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--gray);
-  margin-top: 5px;
-}
 .check {
   height: 46px;
   width: 42px;
@@ -319,60 +271,6 @@ canvas:active {
   top: -7px;
   inset-inline: 5px;
   background: var(--edge);
-}
-.pin {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-.pin:before,
-.pin span {
-  position: absolute;
-  content: "";
-  display: block;
-}
-.pin:before {
-  height: 1px;
-  width: var(--length);
-  background: #8493aa;
-  transform-origin: left;
-  transform: rotate(var(--angle));
-}
-.pin span {
-  width: 13px;
-  height: 13px;
-  background: var(--blue);
-  top: -6px;
-  left: -6px;
-  border: 2px solid white;
-  box-shadow: 0 0 0 4px #245bfd30;
-  border-radius: 50%;
-}
-.pin button {
-  position: absolute;
-  left: var(--dx);
-  top: var(--dy);
-  translate: -50% -50%;
-  white-space: nowrap;
-  pointer-events: auto;
-  min-height: 34px;
-  border: 1px solid #d9dfeb;
-  border-radius: 10px;
-  background: white;
-  box-shadow: var(--shadow);
-  padding: 4px 14px;
-  font-size: 15px;
-  font-weight: 800;
-}
-.pin button:hover,
-.pin.chosen button {
-  background: var(--blue);
-  color: white;
-  border-color: var(--blue);
 }
 .fallback {
   position: absolute;
@@ -514,10 +412,7 @@ input {
   .choose img {
     height: 46px;
   }
-  .list h2 {
-    padding-top: 10px;
-    margin-top: 6px;
-  }
+
   .lower {
     bottom: 16px;
     gap: 10px;
@@ -547,10 +442,6 @@ input {
   .view button {
     width: 36px;
     height: 36px;
-  }
-  .pin button {
-    font-size: 13px;
-    padding: 3px 9px;
   }
 }
 @media (max-width: 760px) {
@@ -717,17 +608,6 @@ input {
     right: 12px;
     justify-content: space-between;
   }
-  .pin button {
-    min-height: 30px;
-    font-size: 12px;
-    padding: 3px 7px;
-  }
-  .pin span {
-    width: 11px;
-    height: 11px;
-    left: -5px;
-    top: -5px;
-  }
 }
 @media (max-height: 560px) {
   .drag {
@@ -745,9 +625,6 @@ input {
   .open {
     top: 48px;
   }
-  .pin {
-    display: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -755,23 +632,6 @@ input {
   }
 }
 
-.trace {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 2;
-}
-.pin button {
-  touch-action: none;
-  user-select: none;
-  cursor: crosshair;
-}
-.pin span {
-  pointer-events: auto;
-  cursor: crosshair;
-}
 .drag {
   font-size: 14px;
 }
@@ -916,11 +776,13 @@ input {
 .room-photo {
   position: relative;
   flex: none;
-  width: min(100cqw, 177.68cqh);
+  /* Keep the desk, room and live display on one fixed coordinate system. */
+  --zoom: 3.2;
+  width: calc(min(100cqw, 177.6833cqh) * var(--zoom));
   aspect-ratio: 1672/941;
-  transition:
-    width 0.5s cubic-bezier(0.22, 0.75, 0.2, 1),
-    transform 0.5s cubic-bezier(0.22, 0.75, 0.2, 1);
+  transform: translate3d(0, 0, 0) scale(calc(1 / var(--zoom)));
+  will-change: transform;
+  transition: transform 720ms cubic-bezier(0.42, 0, 0.18, 1);
 }
 .room-photo > img:first-child {
   width: 100%;
@@ -931,19 +793,6 @@ input {
   mask-composite: intersect;
 }
 
-/* Register the high-resolution crop and equipment to the empty 1672 × 941 room. */
-.room-photo .room-detail {
-  position: absolute;
-  pointer-events: none;
-  left: calc(502 / 1672 * 100%);
-  top: calc(112 / 941 * 100%);
-  width: calc(688 / 1672 * 100%);
-  height: calc(388 / 941 * 100%);
-  mask-image:
-    linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
-    linear-gradient(transparent, #000 6%, #000 94%, transparent);
-  mask-composite: intersect;
-}
 .room-photo .desk,
 .room-photo canvas {
   position: absolute;
@@ -963,8 +812,7 @@ input {
   height: calc(95.42 / 941 * 100%);
 }
 .close-up .room-photo {
-  width: min(320cqw, 568.58cqh);
-  transform: translate(-0.6%, 18%);
+  transform: translate3d(-0.6%, 18%, 0) scale(1);
 }
 .zoom-icon {
   position: absolute;
@@ -1016,9 +864,8 @@ input {
   }
 }
 @media (orientation: portrait) {
-  .close-up .room-photo {
-    width: min(392cqw, 696.5cqh);
-    transform: translate(-0.6%, 18%);
+  .room-photo {
+    --zoom: 3.92;
   }
 }
 @media (max-height: 560px) {
@@ -1030,6 +877,141 @@ input {
     bottom: 6px;
   }
 }
-.classroom .pin {
-  display: none;
+
+/* Equipment cabinet */
+:root {
+  --side: clamp(316px, 24vw, 376px);
+}
+aside#parts {
+  padding: 0 8px 9px;
+  border: 1px solid #98a4b3;
+  background: linear-gradient(90deg, #aebac9, #dee5ec 3%, #c7d0da 96%, #a5b0bf);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 2px 2px #fff9,
+    0 6px 14px #243c5a12;
+}
+#parts .panelHeading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -8px;
+  padding: 4px 8px;
+  background: linear-gradient(#fff, #e6ebf1);
+  border-bottom: 1px solid #acb6c3;
+}
+#parts h2 {
+  font-size: 20px;
+  gap: 7px;
+  white-space: nowrap;
+}
+#parts .list {
+  margin-top: 7px;
+  background: #697686;
+  border: 1px solid #768393;
+  border-radius: 8px;
+  display: grid;
+  gap: 3px;
+  padding: 2px;
+}
+#parts .row {
+  height: clamp(76px, calc((100dvh - var(--head) - 153px) / 6), 108px);
+  border-radius: 6px;
+  background: linear-gradient(#f6f8fb, #e0e6ed);
+  box-shadow:
+    inset 0 1px 1px white,
+    inset 0 -2px 1px #aab6c6;
+  padding: 6px 4px 7px 1px;
+}
+#parts .row.selected {
+  box-shadow: inset 0 0 0 2px var(--blue);
+  background: #dce7ff;
+}
+.choose {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  gap: 8px;
+  padding: 0 3px;
+  border-radius: 4px;
+}
+.bin {
+  width: 42%;
+  height: 100%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: linear-gradient(#aab6c6, #e1e8f1 82%, #f9fcff);
+  box-shadow:
+    inset 0 3px 6px #1a2c4340,
+    0 1px white;
+  border: 1px solid #99a6b5;
+}
+#parts .bin img {
+  position: absolute;
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 2px #15284230);
+  transition: transform 0.22s ease;
+}
+.choose:hover img {
+  transform: translateY(-2px) scale(1.06);
+}
+.bin b {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  background: #243044;
+  color: white;
+  font: 700 11px/16px monospace;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.tag {
+  flex: 1;
+  background: #fffdf5;
+  color: #1b2739;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+  padding: 5px 2px;
+  border: 2px solid #9aa6b3;
+  border-radius: 4px;
+  box-shadow:
+    0 1px white,
+    inset 0 2px 3px #4938131a,
+    0 -1px 1px #fff;
+  position: relative;
+}
+.tag small {
+  display: block;
+  color: #546075;
+  font: 600 12px/1.3 monospace;
+  margin-top: 3px;
+}
+#parts .check {
+  width: 36px;
+}
+#parts .check span {
+  background: #fff;
+  border: 1px solid #94a2b6;
+}
+#parts .added .check span {
+  background: var(--blue);
+  border-color: #2452ce;
+}
+@media (max-width: 760px) {
+  #parts.expanded {
+    border-radius: 16px 16px 0 0;
+    max-height: 82dvh;
+  }
+  #parts h2 {
+    margin-inline-end: auto;
+  }
+  #parts .row {
+    height: clamp(72px, 9.8dvh, 90px);
+  }
 }

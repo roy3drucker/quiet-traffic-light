@@ -1,5 +1,4 @@
-import classroom from "./images/classroom.webp";
-import detail from "./images/classroom-detail.webp";
+import classroom from "./images/classroom-hd.webp";
 import equipment from "./images/desk.webp";
 import { usePointerGaze } from "./usePointerGaze";
 import type { Signal } from "./audio";
@@ -28,7 +27,7 @@ import {
   SlidersHorizontalIcon,
   TrashIcon,
   ArrowsClockwiseIcon,
-  LinkIcon,
+  DresserIcon,
   CubeIcon,
   ChalkboardTeacherIcon,
   MagnifyingGlassPlusIcon,
@@ -46,19 +45,12 @@ const assets = import.meta.env.BASE_URL + "images/";
 const names = [
   "לוח פיתוח",
   "מטריצה",
-  "זוג מיקרופונים",
+  "מיקרופונים",
   "מסך",
   "חוטי חיבור",
   "כבל וידאו",
 ];
-const details = [
-  "DE10-Lite",
-  "MB-102",
-  "INMP441 × 2",
-  "VGA",
-  "Dupont × 6",
-  "VGA",
-];
+const details = ["DE10-Lite", "MB-102", "INMP441", "VGA", "Dupont", "VGA"];
 const full = names.map(() => true);
 const needs = [[], [], [1], [], [0, 1, 2], [0, 3]];
 const states = ["שקט", "רעש בינוני", "רעש חזק"];
@@ -244,14 +236,6 @@ function App() {
     update(next);
   }
 
-  const trace = useRef<SVGPathElement>(null);
-  const drag = useRef<{
-    x: number;
-    y: number;
-    index: number;
-    moved: boolean;
-  } | null>(null);
-  const suppress = useRef(false);
   function connect(a: number, b: number) {
     const pair = [a, b];
     if (pair.includes(0)) {
@@ -277,59 +261,6 @@ function App() {
       return;
     }
     connect(selected, i);
-  }
-  function begin(e: React.PointerEvent<HTMLButtonElement>, index: number) {
-    if (e.button !== 0) return;
-    suppress.current = false;
-    drag.current = { x: e.clientX, y: e.clientY, index, moved: false };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  }
-  function move(e: React.PointerEvent<HTMLButtonElement>) {
-    const d = drag.current;
-    if (
-      !d ||
-      !trace.current ||
-      Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6
-    )
-      return;
-    d.moved = true;
-    const box = trace.current.ownerSVGElement!.getBoundingClientRect(),
-      x = d.x - box.left,
-      y = d.y - box.top,
-      u = e.clientX - box.left,
-      v = e.clientY - box.top;
-    trace.current.setAttribute(
-      "d",
-      "M" +
-        x +
-        " " +
-        y +
-        " C" +
-        x +
-        " " +
-        (y - 65) +
-        " " +
-        u +
-        " " +
-        (v - 65) +
-        " " +
-        u +
-        " " +
-        v,
-    );
-  }
-  function finish(e: React.PointerEvent<HTMLButtonElement>) {
-    const d = drag.current;
-    drag.current = null;
-    trace.current?.removeAttribute("d");
-    if (!d?.moved) return;
-    suppress.current = true;
-    if (e.type === "pointercancel") return;
-    const dest = document
-      .elementFromPoint(e.clientX, e.clientY)
-      ?.closest<HTMLElement>("[data-terminal]")?.dataset.terminal;
-    if (dest !== undefined && +dest !== d.index) connect(d.index, +dest);
-    else select(d.index);
   }
   function resetView() {
     setSizes([1, 1, 1, 1]);
@@ -392,13 +323,16 @@ function App() {
         onClick={() => pick(i)}
         aria-pressed={i < 4 ? selected === i : parts[i]}
       >
-        <img
-          width="72"
-          height="54"
-          src={assets + "part" + i + ".webp"}
-          alt=""
-        />
-        <span>
+        <span className="bin">
+          <img
+            width="72"
+            height="54"
+            src={assets + "part" + i + ".webp"}
+            alt=""
+          />
+          <b dir="ltr">×{[1, 1, 2, 1, 6, 1][i]}</b>
+        </span>
+        <span className="tag">
           {names[i]}
           <small dir="ltr">{details[i]}</small>
         </span>
@@ -492,8 +426,8 @@ function App() {
         <aside id="parts" className={panel ? "expanded" : ""}>
           <div className="panelHeading">
             <h2>
-              <CubeIcon />
-              רכיבים
+              <DresserIcon />
+              ארון רכיבים
             </h2>
             <button
               className="empty"
@@ -527,14 +461,7 @@ function App() {
               <CaretDownIcon />
             </button>
           </div>
-          <div className="list">
-            {[0, 1, 2, 3].map(row)}
-            <h2>
-              <LinkIcon />
-              חיבורים
-            </h2>
-            {[4, 5].map(row)}
-          </div>
+          <div className="list">{names.map((_, i) => row(i))}</div>
         </aside>
         <section className="bench" aria-label="משטח עבודה">
           {collapsed && (
@@ -596,38 +523,7 @@ function App() {
                 </Suspense>
               </Boundary>
             )}
-            {[3, 2, 0].map((n, j) => (
-              <div
-                key={n}
-                className={"pin pin" + j + (selected === n ? " chosen" : "")}
-                hidden={!parts[n] || !live || rotate}
-              >
-                <span data-terminal={n} onClick={() => pick(n)} />
-                <button
-                  data-terminal={n}
-                  onPointerDown={(e) => begin(e, n)}
-                  onPointerMove={move}
-                  onPointerUp={finish}
-                  onPointerCancel={finish}
-                  aria-pressed={selected === n}
-                  onClick={(e) => {
-                    if (!suppress.current || e.detail === 0) pick(n);
-                    suppress.current = false;
-                  }}
-                >
-                  {["מסך", "מיקרופונים", "DE10-Lite"][j]}
-                </button>
-              </div>
-            ))}
-            <svg className="trace" aria-hidden="true">
-              <path
-                ref={trace}
-                fill="none"
-                stroke="#255af5"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-            </svg>
+
             {!parts.some(Boolean) && (
               <button className="blank" onClick={reset}>
                 <PlusIcon />
@@ -694,7 +590,6 @@ function App() {
                     src={classroom}
                     alt="כיתה 43 עם מערכת רמזור שקט על שולחן המרצה"
                   />
-                  <img className="room-detail" src={detail} alt="" />
                   <img className="desk" src={equipment} alt="" />
                   <FlatMonitor room level={level} signal={signal} />
                 </span>

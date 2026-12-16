@@ -9,7 +9,7 @@ import {
 } from "@react-three/fiber";
 import { OrthographicCamera } from "@react-three/drei";
 import { useEffect, useMemo, useRef } from "react";
-import { MathUtils, Mesh, Vector3 } from "three";
+import { MathUtils, Mesh } from "three";
 import { model } from "./model";
 
 export type SceneProps = {
@@ -30,11 +30,6 @@ export type SceneProps = {
   ready: () => void;
   fail: () => void;
 };
-const anchors = [
-  [-75, 12, 6],
-  [0, 16, 0],
-  [8, 5, 12],
-];
 function Rig({
   parts: shown,
   level,
@@ -68,8 +63,6 @@ function Rig({
     });
     lab.refresh();
   }, [lab, parts, sizes]);
-  const points = useMemo(() => anchors.map(() => new Vector3()), []);
-  const pins = useRef<HTMLElement[]>([]);
   useEffect(() => {
     angle.current = 0;
     tilt.current = 0;
@@ -77,7 +70,6 @@ function Rig({
   }, [home, lab]);
   useEffect(() => {
     const el = gl.domElement;
-    pins.current = Array.from(document.querySelectorAll<HTMLElement>(".pin"));
     const place = placement(el, activeCamera, lab, resize);
     const end = () => {
       held.current = false;
@@ -157,35 +149,6 @@ function Rig({
     camera.lookAt(8, wide ? 60 : 54, 0);
     camera.updateMatrixWorld();
     root.updateWorldMatrix(true, true);
-    const gap = Math.min(112, size.width * 0.125);
-    pins.current.forEach((pin, i) => {
-      const point = points[i]
-        .set(...(anchors[i] as [number, number, number]))
-        .applyMatrix4((i === 0 ? head : parts[i === 1 ? 2 : 0]).matrixWorld)
-        .project(camera);
-      const x = ((1 + point.x) * size.width) / 2,
-        y = ((1 - point.y) * size.height) / 2;
-      const left = x < size.width * 0.5;
-      const dx = MathUtils.clamp(
-        (left ? -1 : 1) * gap * (i === 0 ? 1.08 : i === 1 ? 1.36 : 1.2),
-        56 - x,
-        size.width - 56 - x,
-      );
-      const dy = MathUtils.clamp(
-        (i === 0 ? -1 : 1) * gap * (i === 1 ? 0.68 : 0.85),
-        24 - y,
-        size.height - 24 - y,
-      );
-      pin.style.transform = "translate3d(" + x + "px," + y + "px,0)";
-      pin.style.setProperty("--dx", dx + "px");
-      pin.style.setProperty("--dy", dy + "px");
-      pin.style.setProperty("--length", Math.hypot(dx, dy) + "px");
-      pin.style.setProperty("--angle", Math.atan2(dy, dx) + "rad");
-      pin.style.visibility =
-        x < 0 || x > size.width || y < 0 || y > size.height
-          ? "hidden"
-          : "visible";
-    });
   });
   function click(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation();
