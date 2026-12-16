@@ -1,13 +1,13 @@
 {
   "name": "quiet-traffic-light",
   "version": "1.0.0",
-  "description": "",
+  "description": "An interactive bilingual Digital Systems project at Sapir Academic College",
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "preview": "vite preview"
   },
-  "author": "",
+  "author": "Roy Drucker",
   "type": "module",
   "dependencies": {
     "@fontsource-variable/heebo": "^5.3.1",

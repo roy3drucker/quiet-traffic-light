@@ -19,7 +19,7 @@ Open the URL printed by Vite, normally http://localhost:5173/quiet-traffic-light
 
 ## Interaction
 
-Scroll vertically or use the chapter buttons. Left and right follow the reading direction. The noise slider retains its own arrow keys. EN and HE switch languages. The hero supports pointer drag and pause. Narrow screens load the interactive scene on first input. Reduced motion uses a vertical document and a static reference image.
+Scroll vertically or use the chapter buttons. Left and right follow the reading direction. The noise slider retains its own arrow keys. EN and HE switch languages. The hero supports pointer drag and pause. Narrow screens load the interactive scene on first interaction with the model. Reduced motion uses a vertical document and a static reference image.
 
 The demo uses illustrative transitions at 35 and 70 on a 0–100 scale. It does not access a microphone. The reported −22 to −26 dB range comes from the project brief. The video slot awaits recorded footage.
 
@@ -34,3 +34,4 @@ The WebGL model and its poster are visual approximations. Follow the JP1 wiring 
 ## Deployment
 
 In Settings → Pages, set Source to GitHub Actions. Every push to main builds and deploys dist. The Vite base is /quiet-traffic-light/.
+
