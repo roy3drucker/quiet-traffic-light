@@ -6,7 +6,9 @@ export function useMeter() {
   const [error, setError] = useState("");
   const [signal, light] = useState<Signal>(-1);
   const [gaze, look] = useState(0),
-    [stereo, setStereo] = useState(false);
+    [stereo, setStereo] = useState<"mono" | "waiting" | "directional">(
+      "waiting",
+    );
   const [level, setLevel] = useState(0);
   const [sensitivity, change] = useState(50);
   const gain = useRef(50);
@@ -20,7 +22,7 @@ export function useMeter() {
     light(-1);
     setLevel(0);
     look(0);
-    setStereo(false);
+    setStereo("waiting");
     setError("");
   }, []);
   useEffect(() => {
@@ -73,7 +75,7 @@ export function useMeter() {
       };
       track.addEventListener("ended", lost, { once: true });
       const channels = track.getSettings().channelCount;
-      setStereo(channels === 2);
+      setStereo(channels === 1 ? "mono" : "waiting");
       const source = audio.createMediaStreamSource(input);
       // Explicit speaker upmix duplicates mono to both outputs instead of
       // leaving channel 1 silent, even when the device omits channelCount.
@@ -120,7 +122,7 @@ export function useMeter() {
             ? 0
             : direction(left, right, l, r, audio.sampleRate);
         look(Math.round(side * 100) / 100);
-        if (channels === undefined && side !== 0) setStereo(true);
+        if (side !== 0) setStereo("directional");
         smoothed += (raw - smoothed) * (raw > smoothed ? 0.6 : 0.16);
         state =
           smoothed >= 70

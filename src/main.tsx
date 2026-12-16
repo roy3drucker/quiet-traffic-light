@@ -663,9 +663,11 @@ function App() {
                 <div className="controls">
                   {running && (
                     <small>
-                      {stereo
+                      {stereo === "directional"
                         ? "סטריאו · המבט מגיב לכיוון הקול"
-                        : "לא זוהה סטריאו · המבט נשאר במרכז"}
+                        : stereo === "mono"
+                          ? "מונו · המבט נשאר במרכז"
+                          : "ממתין להבדל בין ערוצי שמאל וימין"}
                     </small>
                   )}
                   <label htmlFor="gain">
