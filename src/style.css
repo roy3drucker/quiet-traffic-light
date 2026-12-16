@@ -910,14 +910,17 @@ input {
 .room-view:active {
   transform: none;
 }
-
+.room-view.close-up {
+  cursor: zoom-out;
+}
 .room-photo {
   position: relative;
   flex: none;
   width: min(100cqw, 177.68cqh);
   aspect-ratio: 1672/941;
+  transition: transform 0.6s cubic-bezier(0.22, 0.75, 0.2, 1);
 }
-.room-photo img {
+.room-photo > img:first-child {
   width: 100%;
   height: 100%;
   mask-image:
@@ -925,16 +928,28 @@ input {
     linear-gradient(transparent, #000 2%, #000 98%, transparent);
   mask-composite: intersect;
 }
+
+/* Both layers use the same 1672 × 941 classroom coordinates. */
+.room-photo .desk,
 .room-photo canvas {
   position: absolute;
-  left: 39.83%;
-  top: 23.43%;
-  width: 10.47%;
-  height: 10.95%;
-  border-radius: 3%;
   pointer-events: none;
 }
-
+.room-photo .desk {
+  left: calc(646 / 1672 * 100%);
+  top: calc(193 / 941 * 100%);
+  width: calc(400 / 1672 * 100%);
+  height: calc(200 / 941 * 100%);
+}
+.room-photo canvas {
+  left: calc(683 / 1672 * 100%);
+  top: calc(216.916 / 941 * 100%);
+  width: calc(162 / 1672 * 100%);
+  height: calc(95.42 / 941 * 100%);
+}
+.close-up .room-photo {
+  transform: scale(3.2) translate(-0.6%, 18%);
+}
 .zoom-icon {
   position: absolute;
   bottom: 14px;
@@ -984,7 +999,11 @@ input {
     pointer-events: none;
   }
 }
-
+@media (orientation: portrait) {
+  .close-up .room-photo {
+    transform: scale(3.92) translate(-0.6%, 18%);
+  }
+}
 @media (max-height: 560px) {
   .room-stage,
   .classroom .room-stage {
@@ -996,36 +1015,4 @@ input {
 }
 .classroom .pin {
   display: none;
-}
-
-.detail .open {
-  display: none;
-}
-.back-room {
-  position: absolute;
-  direction: rtl;
-  right: 24px;
-  top: 24px;
-  background: white;
-  color: var(--blue);
-  padding: 10px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--edge);
-  box-shadow: var(--shadow);
-  font-weight: 800;
-}
-@media (max-width: 760px) {
-  .back-room {
-    right: 14px;
-    top: 54px;
-    padding: 6px 12px;
-    font-size: 15px;
-  }
-}
-@media (max-height: 560px) {
-  .back-room {
-    top: auto;
-    bottom: 75px;
-    right: 12px;
-  }
 }
