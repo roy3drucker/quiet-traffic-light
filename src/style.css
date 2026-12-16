@@ -918,7 +918,9 @@ input {
   flex: none;
   width: min(100cqw, 177.68cqh);
   aspect-ratio: 1672/941;
-  transition: transform 0.6s cubic-bezier(0.22, 0.75, 0.2, 1);
+  transition:
+    width 0.5s cubic-bezier(0.22, 0.75, 0.2, 1),
+    transform 0.5s cubic-bezier(0.22, 0.75, 0.2, 1);
 }
 .room-photo > img:first-child {
   width: 100%;
@@ -929,7 +931,19 @@ input {
   mask-composite: intersect;
 }
 
-/* Both layers use the same 1672 × 941 classroom coordinates. */
+/* Register the high-resolution crop and equipment to the empty 1672 × 941 room. */
+.room-photo .room-detail {
+  position: absolute;
+  pointer-events: none;
+  left: calc(502 / 1672 * 100%);
+  top: calc(112 / 941 * 100%);
+  width: calc(688 / 1672 * 100%);
+  height: calc(388 / 941 * 100%);
+  mask-image:
+    linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
+    linear-gradient(transparent, #000 6%, #000 94%, transparent);
+  mask-composite: intersect;
+}
 .room-photo .desk,
 .room-photo canvas {
   position: absolute;
@@ -940,6 +954,7 @@ input {
   top: calc(193 / 941 * 100%);
   width: calc(400 / 1672 * 100%);
   height: calc(200 / 941 * 100%);
+  mask-image: linear-gradient(to left, transparent, #000 3%);
 }
 .room-photo canvas {
   left: calc(683 / 1672 * 100%);
@@ -948,7 +963,8 @@ input {
   height: calc(95.42 / 941 * 100%);
 }
 .close-up .room-photo {
-  transform: scale(3.2) translate(-0.6%, 18%);
+  width: min(320cqw, 568.58cqh);
+  transform: translate(-0.6%, 18%);
 }
 .zoom-icon {
   position: absolute;
@@ -1001,7 +1017,8 @@ input {
 }
 @media (orientation: portrait) {
   .close-up .room-photo {
-    transform: scale(3.92) translate(-0.6%, 18%);
+    width: min(392cqw, 696.5cqh);
+    transform: translate(-0.6%, 18%);
   }
 }
 @media (max-height: 560px) {

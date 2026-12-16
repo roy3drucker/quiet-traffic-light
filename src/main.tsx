@@ -1,3 +1,6 @@
+import classroom from "./images/classroom.webp";
+import detail from "./images/classroom-detail.webp";
+import equipment from "./images/desk.webp";
 import { usePointerGaze } from "./usePointerGaze";
 import type { Signal } from "./audio";
 import { drawDisplay, faceAnimator } from "./display";
@@ -688,10 +691,11 @@ function App() {
               >
                 <span className="room-photo">
                   <img
-                    src={assets + "classroom.webp"}
+                    src={classroom}
                     alt="כיתה 43 עם מערכת רמזור שקט על שולחן המרצה"
                   />
-                  <img className="desk" src={assets + "desk.webp"} alt="" />
+                  <img className="room-detail" src={detail} alt="" />
+                  <img className="desk" src={equipment} alt="" />
                   <FlatMonitor room level={level} signal={signal} />
                 </span>
                 <span className="zoom-icon">
