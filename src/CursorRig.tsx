@@ -2,26 +2,20 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, MathUtils } from "three";
 import type { Signal } from "./audio";
-import { expression } from "./display";
+import { needleTarget } from "./display";
 type Props = {
   children: ReactNode;
   head: Group;
-  bars: number;
+  level: number;
   signal: Signal;
   manual: boolean;
-  paint: (
-    count: number,
-    signal: Signal,
-    x: number,
-    y: number,
-    anger: number,
-  ) => void;
+  paint: (count: number, signal: Signal, x: number, y: number) => void;
 };
 const ease = (v: number) => 2 * MathUtils.smoothstep(v, -1, 1) - 1;
 export function CursorRig({
   children,
   head,
-  bars,
+  level,
   signal,
   manual,
   paint,
@@ -34,7 +28,15 @@ export function CursorRig({
     touch: false,
     held: false,
   });
-  const motion = useRef({ x: 0, y: 0, bodyX: 0, bodyY: 0, anger: 0, phase: 0 });
+  const motion = useRef({
+    x: 0,
+    y: 0,
+    bodyX: 0,
+    bodyY: 0,
+    needle: 9,
+    time: 0,
+    phase: 0,
+  });
   const last = useRef("");
   useEffect(() => {
     const t = target.current;
@@ -113,13 +115,15 @@ export function CursorRig({
       "YXZ",
     );
     head.rotation.set(0.095 * s.y, 0.21 * s.x, -0.024 * s.x, "YXZ");
-    s.anger = follow(s.anger, expression(bars, signal), 12);
-    const px = Math.round(s.x * 50),
-      py = Math.round(s.y * 50),
-      mood = Math.round(s.anger * 50);
-    const key = [px, py, mood, bars, signal].join(",");
+    s.time += dt;
+    const goal = needleTarget(level, signal, s.time, t.reduced);
+    s.needle = follow(s.needle, goal, goal > s.needle ? 18 : 11);
+    const px = Math.round(s.x * 36),
+      py = Math.round(s.y * 36),
+      value = Math.round(s.needle * 4) / 4;
+    const key = [px, py, value, signal].join(",");
     if (last.current !== key) {
-      paint(bars, signal, px / 50, py / 50, mood / 50);
+      paint(value, signal, px / 36, py / 36);
       last.current = key;
     }
   }, -1);

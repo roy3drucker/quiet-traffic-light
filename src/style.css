@@ -781,3 +781,65 @@ input {
     gap: 4px;
   }
 }
+
+.fold,
+.restore {
+  display: none;
+}
+@media (min-width: 761px) {
+  .panelHeading h2 {
+    margin-inline-end: auto;
+  }
+  .fold,
+  .restore {
+    display: flex;
+    border-radius: 10px;
+    width: 40px;
+    height: 40px;
+    color: var(--gray);
+  }
+  .fold:hover,
+  .restore:hover {
+    background: #edf3ff;
+    color: var(--blue);
+  }
+  .restore {
+    position: absolute;
+    right: 24px;
+    top: 24px;
+    background: white;
+    border: 1px solid var(--edge);
+    box-shadow: var(--shadow);
+    z-index: 3;
+    width: 46px;
+    height: 46px;
+  }
+  main.wide {
+    grid-template-columns: 1fr;
+  }
+  main.wide aside {
+    display: none;
+  }
+  main.wide .workspace {
+    bottom: 88px;
+  }
+  main.wide .fallback {
+    transform: scale(1.06);
+  }
+  main.wide .lower {
+    bottom: 12px;
+    gap: 6px;
+  }
+  main.wide .sound {
+    height: 60px;
+  }
+}
+@media (max-width: 760px) {
+  .drag {
+    max-width: 96%;
+    text-align: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    line-height: 1.3;
+  }
+}

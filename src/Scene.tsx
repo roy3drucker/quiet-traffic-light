@@ -1,3 +1,4 @@
+import { partOf, placement } from "./placement";
 import { CursorRig } from "./CursorRig";
 import type { Signal } from "./audio";
 import {
@@ -8,18 +9,21 @@ import {
 } from "@react-three/fiber";
 import { OrthographicCamera } from "@react-three/drei";
 import { useEffect, useMemo, useRef } from "react";
-import { MathUtils, Mesh, Object3D, Vector3 } from "three";
+import { MathUtils, Mesh, Vector3 } from "three";
 import { model } from "./model";
 
 export type SceneProps = {
   parts: boolean[];
-  bars: number;
+  level: number;
   signal: Signal;
   selected: number | null;
   hover: number | null;
   pick: (n: number) => void;
   rotate: boolean;
+  sizes: number[];
+  resize: (i: number, factor: number) => void;
   zoom: number;
+  wide: boolean;
   home: number;
   ready: () => void;
   fail: () => void;
@@ -31,35 +35,55 @@ const anchors = [
 ];
 function Rig({
   parts: shown,
-  bars,
+  level,
   signal,
   selected,
   hover,
   pick,
   rotate,
+  sizes,
+  resize,
   zoom,
+  wide,
   home,
   ready,
   fail,
 }: SceneProps) {
-  const { root, head, paintFace, parts } = useMemo(model, []);
-  const { size, gl } = useThree();
+  const lab = useMemo(model, []);
+  const { root, head, paintFace, parts } = lab;
+  const held = useRef(false);
+  const { size, gl, camera: activeCamera } = useThree();
   const angle = useRef(0),
     tilt = useRef(0),
     first = useRef(true),
     drag = useRef(false);
+  useEffect(() => {
+    sizes.forEach((size, i) => {
+      const p = parts[i];
+      p.scale.setScalar(size);
+      p.position.y = i === 2 ? 4 * (1 - size) : [9, 4, 0, 0][i] * size;
+    });
+    lab.refresh();
+  }, [lab, parts, sizes]);
   const points = useMemo(() => anchors.map(() => new Vector3()), []);
   const pins = useRef<HTMLElement[]>([]);
   useEffect(() => {
     angle.current = 0;
     tilt.current = 0;
-  }, [home]);
+    lab.restore();
+  }, [home, lab]);
   useEffect(() => {
     const el = gl.domElement;
     pins.current = Array.from(document.querySelectorAll<HTMLElement>(".pin"));
+    const place = placement(el, activeCamera, lab, resize);
+    const end = () => {
+      held.current = false;
+    };
     let x = 0,
       y = 0;
     const start = (e: PointerEvent) => {
+      held.current = true;
+      place.begin(e);
       x = e.clientX;
       y = e.clientY;
       drag.current = false;
@@ -71,11 +95,14 @@ function Rig({
         dy = e.clientY - y;
       if (!drag.current && Math.hypot(dx, dy) < 4) return;
       drag.current = true;
+      if (place.move(e)) return;
       angle.current += dx * 0.008;
       tilt.current = MathUtils.clamp(tilt.current + dy * 0.003, -0.27, 0.45);
       x = e.clientX;
       y = e.clientY;
     };
+    el.addEventListener("lostpointercapture", end);
+    el.addEventListener("wheel", place.wheel, { passive: false });
     el.addEventListener("pointerdown", start);
     el.addEventListener("pointermove", move);
     el.addEventListener("webglcontextlost", fail);
@@ -83,6 +110,12 @@ function Rig({
       el.removeEventListener("pointerdown", start);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("webglcontextlost", fail);
+      el.removeEventListener("lostpointercapture", end);
+      el.removeEventListener("wheel", place.wheel);
+    };
+  }, [gl, lab, activeCamera, fail, resize]);
+  useEffect(
+    () => () => {
       root.traverse((obj) => {
         if (obj instanceof Mesh) {
           obj.geometry.dispose();
@@ -90,8 +123,9 @@ function Rig({
           obj.material.dispose();
         }
       });
-    };
-  }, [gl, root, fail]);
+    },
+    [root],
+  );
   useEffect(() => {
     parts.forEach((part, i) => {
       part.visible = shown[i];
@@ -109,7 +143,7 @@ function Rig({
       requestAnimationFrame(ready);
     }
     const delta = Math.min(dt, 0.08);
-    if (rotate) angle.current += delta * 0.26;
+    if (rotate && !held.current) angle.current += delta * 0.26;
     root.rotation.y = MathUtils.damp(root.rotation.y, angle.current, 13, delta);
     camera.position.y = MathUtils.damp(
       camera.position.y,
@@ -117,7 +151,7 @@ function Rig({
       13,
       delta,
     );
-    camera.lookAt(8, 54, 0);
+    camera.lookAt(8, wide ? 60 : 54, 0);
     camera.updateMatrixWorld();
     root.updateWorldMatrix(true, true);
     const gap = Math.min(112, size.width * 0.125);
@@ -153,16 +187,20 @@ function Rig({
   function click(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation();
     if (drag.current || e.delta > 5) return;
-    let node: Object3D | null = e.object;
-    while (node && node.userData.part === undefined) node = node.parent;
-    if (node) pick(node.userData.part);
+    const i = partOf(e.object);
+    if (i !== undefined) pick(i);
   }
   return (
     <>
       <OrthographicCamera
         makeDefault
         position={[110, 285, 420]}
-        zoom={Math.min(size.width / 340, size.height / 270) * zoom}
+        zoom={
+          Math.min(
+            size.width / (wide ? 311 : 340),
+            size.height / (wide ? 252 : 275),
+          ) * zoom
+        }
         near={0.1}
         far={1600}
       />
@@ -171,7 +209,7 @@ function Rig({
       <directionalLight position={[300, 100, -150]} intensity={1.1} />
       <CursorRig
         head={head}
-        bars={bars}
+        level={level}
         signal={signal}
         manual={rotate}
         paint={paintFace}

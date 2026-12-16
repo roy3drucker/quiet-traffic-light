@@ -1,5 +1,5 @@
 import type { Signal } from "./audio";
-import { drawDisplay, segmentCount } from "./display";
+import { drawDisplay, needleTarget } from "./display";
 import {
   Component,
   lazy,
@@ -28,6 +28,7 @@ import {
   CubeIcon,
   XIcon,
   CaretDownIcon,
+  SidebarSimpleIcon,
   HandGrabbingIcon,
 } from "@phosphor-icons/react";
 import "@fontsource-variable/assistant";
@@ -67,19 +68,41 @@ class Boundary extends Component<{ children: ReactNode; fail: () => void }> {
   }
 }
 
-function FlatMonitor({ bars, signal }: { bars: number; signal: Signal }) {
+function FlatMonitor({ level, signal }: { level: number; signal: Signal }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const value = useRef({ level, signal });
+  useEffect(() => {
+    value.current = { level, signal };
+  }, [level, signal]);
   useEffect(() => {
     const ctx = canvas.current!.getContext("2d")!;
-    // Project the same display onto the front plane of the pre-rendered monitor.
     ctx.setTransform(610.2 / 810, 102.8 / 810, 0, 345.72 / 490, 458.14, 97.47);
-    ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, 810, 490);
     ctx.clip();
-    drawDisplay(ctx, bars, signal);
-    ctx.restore();
-  }, [bars, signal]);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let id = 0,
+      prev = -1,
+      needle = 9,
+      last = "";
+    function draw(time: number) {
+      const { level, signal } = value.current;
+      const target = needleTarget(level, signal, time / 1000, reduced.matches);
+      needle = reduced.matches
+        ? target
+        : needle +
+          (target - needle) * (1 - Math.exp((-14 * (time - prev)) / 1000));
+      prev = time;
+      const key = signal + ":" + Math.round(needle * 4);
+      if (key !== last) {
+        drawDisplay(ctx, needle, signal);
+        last = key;
+      }
+      id = requestAnimationFrame(draw);
+    }
+    draw(performance.now());
+    return () => cancelAnimationFrame(id);
+  }, []);
   return (
     <>
       <img src={assets + "screen.webp"} alt="" />
@@ -98,6 +121,24 @@ function App() {
     [failed, disable] = useState(false),
     [settings, configure] = useState(false),
     [panel, expand] = useState(false);
+  const [sizes, setSizes] = useState([1, 1, 1, 1]);
+  const resize = useCallback((index: number, factor: number) => {
+    setSizes((old) =>
+      old.map((size, i) =>
+        i === index
+          ? Math.max(0.52, Math.min(i === 3 ? 1.4 : 2.25, size * factor))
+          : size,
+      ),
+    );
+  }, []);
+  function magnify(increase: boolean) {
+    if (selected !== null) resize(selected, increase ? 1.15 : 1 / 1.15);
+    else
+      scale((z) =>
+        Math.max(0.55, Math.min(1.6, z + (increase ? 0.15 : -0.15))),
+      );
+  }
+  const [collapsed, collapse] = useState(false);
   const [hint, say] = useState("");
   const timer = useRef<number>(0);
   const { mode, signal, level, start, stop, error, sensitivity, adjust } =
@@ -237,6 +278,7 @@ function App() {
     else select(d.index);
   }
   function resetView() {
+    setSizes([1, 1, 1, 1]);
     scale(1);
     spin(false);
     center((v) => v + 1);
@@ -253,6 +295,7 @@ function App() {
       return;
     }
     if (!complete) {
+      collapse(false);
       expand(true);
       note("חסרים במערכת: " + names.filter((_, i) => !parts[i]).join(", "));
       return;
@@ -351,8 +394,8 @@ function App() {
           </button>
         </div>
       </header>
-      <main>
-        <aside className={panel ? "expanded" : ""}>
+      <main className={collapsed ? "wide" : ""}>
+        <aside id="parts" className={panel ? "expanded" : ""}>
           <div className="panelHeading">
             <h2>
               <CubeIcon />
@@ -368,6 +411,19 @@ function App() {
               }}
             >
               <TrashIcon />
+            </button>
+            <button
+              className="fold"
+              title="הסתרת רכיבים"
+              aria-label="הסתרת רכיבים"
+              aria-controls="parts"
+              aria-expanded="true"
+              onClick={() => {
+                collapse(true);
+                highlight(null);
+              }}
+            >
+              <SidebarSimpleIcon />
             </button>
             <button
               className="close"
@@ -387,6 +443,18 @@ function App() {
           </div>
         </aside>
         <section className="bench" aria-label="משטח עבודה">
+          {collapsed && (
+            <button
+              className="restore"
+              title="הצגת רכיבים"
+              aria-label="הצגת רכיבים"
+              aria-controls="parts"
+              aria-expanded="false"
+              onClick={() => collapse(false)}
+            >
+              <SidebarSimpleIcon />
+            </button>
+          )}
           <div className="workspace" onPointerDown={() => configure(false)}>
             {!live && (
               <div className="fallback">
@@ -394,11 +462,7 @@ function App() {
                   (i) =>
                     parts[i] &&
                     (i === 3 ? (
-                      <FlatMonitor
-                        key={i}
-                        bars={segmentCount(running ? level : -1)}
-                        signal={signal}
-                      />
+                      <FlatMonitor key={i} level={level} signal={signal} />
                     ) : (
                       <img
                         key={i}
@@ -414,13 +478,16 @@ function App() {
                 <Suspense fallback={null}>
                   <Scene
                     parts={parts}
-                    bars={segmentCount(running ? level : -1)}
+                    level={level}
                     signal={signal}
                     selected={selected}
                     hover={hover}
                     pick={pick}
                     rotate={rotate}
+                    sizes={sizes}
+                    resize={resize}
                     zoom={zoom}
+                    wide={collapsed && matchMedia("(min-width:761px)").matches}
                     home={home}
                     ready={ready}
                     fail={fail}
@@ -470,18 +537,24 @@ function App() {
           {live && (
             <div className="view" role="group" aria-label="תצוגת המודל">
               <button
-                title="הגדלה"
+                title={selected === null ? "הגדלה" : "הגדלת " + names[selected]}
                 aria-label="הגדלה"
-                disabled={zoom >= 1.6}
-                onClick={() => scale((z) => Math.min(z + 0.15, 1.6))}
+                disabled={
+                  selected === null
+                    ? zoom >= 1.6
+                    : sizes[selected] >= (selected === 3 ? 1.4 : 2.25)
+                }
+                onClick={() => magnify(true)}
               >
                 <PlusIcon />
               </button>
               <button
-                title="הקטנה"
+                title={selected === null ? "הקטנה" : "הקטנת " + names[selected]}
                 aria-label="הקטנה"
-                disabled={zoom <= 0.55}
-                onClick={() => scale((z) => Math.max(z - 0.15, 0.55))}
+                disabled={
+                  selected === null ? zoom <= 0.55 : sizes[selected] <= 0.52
+                }
+                onClick={() => magnify(false)}
               >
                 <MinusIcon />
               </button>
@@ -498,7 +571,13 @@ function App() {
               </button>
             </div>
           )}
-          <button className="open" onClick={() => expand(true)}>
+          <button
+            className="open"
+            onClick={() => {
+              collapse(false);
+              expand(true);
+            }}
+          >
             <CubeIcon />
             רכיבים
           </button>
@@ -521,7 +600,9 @@ function App() {
               parts.some(Boolean) && (
                 <div className="drag">
                   <HandGrabbingIcon />
-                  גררו לסיבוב <span>·</span> לחצו על שני רכיבים לחיבור או לניתוק
+                  גררו רכיב להזזה <span>·</span> בחרו רכיב והשתמשו ב־
+                  <bdi dir="ltr">+ / −</bdi> לשינוי גודל <span>·</span> גררו
+                  ברקע לסיבוב
                 </div>
               )
             )}

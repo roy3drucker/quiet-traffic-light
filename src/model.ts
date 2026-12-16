@@ -320,9 +320,47 @@ export function model() {
         box(mics, [x, 9, z - i * 2], [0.65, 10, 0.65], gold);
       }
   }
+
+  // Cables live in the FPGA's coordinate space. Rebuild only when the layout changes.
+  const rewire: Array<() => void> = [];
+  const bends = [new T.Vector3(), new T.Vector3()];
   function wire(g: T.Group, points: V[], color: string, r = 0.68) {
-    const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
-    add(g, new T.TubeGeometry(path, 64, r, 9, false), [0, 0, 0], color);
+    const mic = g === jumpers;
+    const end = mic ? mics : m;
+    const origin = points.map((p) => new T.Vector3(...p));
+    const socket = end.worldToLocal(d.localToWorld(origin[5].clone()));
+    const mesh = new T.Mesh(
+      new T.BufferGeometry(),
+      new T.MeshStandardMaterial({ color, roughness: 0.56 }),
+    );
+    g.add(mesh);
+    const terminal = mic
+      ? new T.Mesh(
+          new T.BoxGeometry(2.2, 9, 2.2),
+          new T.MeshStandardMaterial({ color: black }),
+        )
+      : null;
+    if (terminal) g.add(terminal);
+    rewire.push(() => {
+      const target = d.worldToLocal(end.localToWorld(socket.clone()));
+      terminal?.position.copy(target);
+      const diff = target.sub(origin[5]);
+      const bend = bends[mic ? 0 : 1];
+      const curve = origin.map((p, i) =>
+        p
+          .clone()
+          .addScaledVector(diff, [0, 0, 0.27, 0.73, 1, 1][i])
+          .addScaledVector(bend, [0, 0, 1, 1, 0, 0][i]),
+      );
+      mesh.geometry.dispose();
+      mesh.geometry = new T.TubeGeometry(
+        new T.CatmullRomCurve3(curve),
+        40,
+        r,
+        8,
+        false,
+      );
+    });
   }
   d.updateMatrixWorld();
   b.updateMatrixWorld();
@@ -337,7 +375,7 @@ export function model() {
         z = -35.27 + (i % 2) * 2.54;
       const target = rel(-12 + i * 4, 10, i % 2 ? 11 : -11);
       box(jumpers, [x, 12, z], [2.4, 8, 2.4], black);
-      box(jumpers, target, [2.2, 9, 2.2], black);
+
       wire(
         jumpers,
         [
@@ -362,16 +400,10 @@ export function model() {
   box(head, [0, -1, 0], [171, 110, 9], "#191a1d", 3);
   box(head, [0, 0, 4], [168, 105, 2.5], "#303135", 1);
   box(head, [0, 0, 5.3], [163, 99, 1], "#090a0c");
-  const screen = paint(810, 490, (c) => drawDisplay(c, 19));
+  const screen = paint(810, 490, (c) => drawDisplay(c, 9));
   plane(head, [0, 0, 5.9], 162, 98, screen, true).material.toneMapped = false;
-  const paintFace = (
-    count: number,
-    signal: Signal,
-    x: number,
-    y: number,
-    anger: number,
-  ) => {
-    drawDisplay(screen.image.getContext("2d")!, count, signal, x, y, anger);
+  const paintFace = (count: number, signal: Signal, x: number, y: number) => {
+    drawDisplay(screen.image.getContext("2d")!, count, signal, x, y);
     screen.needsUpdate = true;
   };
   box(head, [74, -53.3, 4.6], [2, 0.65, 0.4], white);
@@ -408,5 +440,20 @@ export function model() {
   }
   const parts = [d, b, mics, m, jumpers, vga];
   parts.forEach((g, i) => (g.userData.part = i));
-  return { root, head, paintFace, parts };
+
+  const original = parts.map((p) => p.position.clone());
+  function refresh() {
+    root.updateWorldMatrix(true, true);
+    rewire.forEach((fn) => fn());
+  }
+  function restore() {
+    parts.forEach((p, i) => {
+      p.position.copy(original[i]);
+      p.scale.setScalar(1);
+    });
+    bends.forEach((v) => v.set(0, 0, 0));
+    refresh();
+  }
+  restore();
+  return { root, head, paintFace, parts, refresh, restore, bends };
 }
