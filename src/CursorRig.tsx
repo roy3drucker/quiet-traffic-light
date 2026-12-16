@@ -1,27 +1,31 @@
+import { usePointerGaze } from "./usePointerGaze";
+import { Vector3 } from "three";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, MathUtils } from "three";
 import type { Signal } from "./audio";
-import { faceAnimator } from "./display";
+import { faceAnimator, type Pose } from "./display";
 type Props = {
   children: ReactNode;
   head: Group;
   level: number;
-  gaze: number;
+
   signal: Signal;
   manual: boolean;
-  paint: (level: number, signal: Signal, gaze: number, phase: number) => void;
+  paint: (...pose: Pose) => void;
 };
 const ease = (v: number) => 2 * MathUtils.smoothstep(v, -1, 1) - 1;
 export function CursorRig({
   children,
   head,
   level,
-  gaze,
+
   signal,
   manual,
   paint,
 }: Props) {
+  const pointer = usePointerGaze();
+  const center = useRef(new Vector3());
   const pivot = useRef<Group>(null);
   const target = useRef({
     x: 0,
@@ -93,7 +97,7 @@ export function CursorRig({
     };
   }, []);
   // Run before the scene projects its clickable labels into screen coordinates.
-  useFrame((_, elapsed) => {
+  useFrame(({ camera, size }, elapsed) => {
     const dt = Math.min(elapsed, 0.075),
       t = target.current,
       s = motion.current;
@@ -116,7 +120,13 @@ export function CursorRig({
       "YXZ",
     );
     head.rotation.set(0.095 * s.y, 0.21 * s.x, -0.024 * s.x, "YXZ");
-    const pose = animate.current(level, signal, gaze, dt, t.reduced);
+    const p = pointer.current;
+    const face = head
+      .localToWorld(center.current.set(0, 10, 6))
+      .project(camera);
+    const dx = p.active ? (p.x - size.left) / size.width - (face.x + 1) / 2 : 0;
+    const dy = p.active ? (p.y - size.top) / size.height - (1 - face.y) / 2 : 0;
+    const pose = animate.current(level, signal, dx, dy, dt, t.reduced);
     if (pose) paint(...pose);
   }, -1);
   return (

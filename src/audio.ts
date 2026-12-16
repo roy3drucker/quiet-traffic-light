@@ -1,14 +1,9 @@
-import { direction } from "./direction";
 import { useCallback, useEffect, useRef, useState } from "react";
 export type Signal = -1 | 0 | 1 | 2;
 export function useMeter() {
   const [mode, modeSet] = useState<"idle" | "waiting" | "live">("idle");
   const [error, setError] = useState("");
   const [signal, light] = useState<Signal>(-1);
-  const [gaze, look] = useState(0),
-    [stereo, setStereo] = useState<"mono" | "waiting" | "directional">(
-      "waiting",
-    );
   const [level, setLevel] = useState(0);
   const [sensitivity, change] = useState(50);
   const gain = useRef(50);
@@ -21,8 +16,6 @@ export function useMeter() {
     modeSet("idle");
     light(-1);
     setLevel(0);
-    look(0);
-    setStereo("waiting");
     setError("");
   }, []);
   useEffect(() => {
@@ -52,7 +45,6 @@ export function useMeter() {
       const resume = audio.resume();
       const input = await navigator.mediaDevices.getUserMedia({
         audio: {
-          channelCount: { ideal: 2 },
           echoCancellation: false,
           autoGainControl: false,
           noiseSuppression: false,
@@ -74,25 +66,10 @@ export function useMeter() {
         }
       };
       track.addEventListener("ended", lost, { once: true });
-      const channels = track.getSettings().channelCount;
-      setStereo(channels === 1 ? "mono" : "waiting");
-      const source = audio.createMediaStreamSource(input);
-      // Explicit speaker upmix duplicates mono to both outputs instead of
-      // leaving channel 1 silent, even when the device omits channelCount.
-      const pair = audio.createGain();
-      pair.channelCount = 2;
-      pair.channelCountMode = "explicit";
-      pair.channelInterpretation = "speakers";
-      const split = audio.createChannelSplitter(2);
-      source.connect(pair).connect(split);
-      const analysers = [0, 1].map((channel) => {
-        const node = audio.createAnalyser();
-        node.fftSize = 2048;
-        split.connect(node, channel);
-        return node;
-      });
-      const left = new Float32Array(2048),
-        right = new Float32Array(2048);
+      const analyser = audio.createAnalyser();
+      analyser.fftSize = 2048;
+      audio.createMediaStreamSource(input).connect(analyser);
+      const buffer = new Float32Array(analyser.fftSize);
       let smoothed = 0,
         last = -Infinity,
         state: Signal = 0;
@@ -103,26 +80,15 @@ export function useMeter() {
         raf = requestAnimationFrame(frame);
         if (time - last < 45) return;
         last = time;
-        analysers[0].getFloatTimeDomainData(left);
-        analysers[1].getFloatTimeDomainData(right);
-        let l = 0,
-          r = 0;
-        for (let i = 0; i < left.length; i++) {
-          l += left[i] ** 2;
-          r += right[i] ** 2;
-        }
-        const db = 10 * Math.log10((l + r) / (2 * left.length) + 1e-12);
+        analyser.getFloatTimeDomainData(buffer);
+        let power = 0;
+        for (const value of buffer) power += value * value;
+        const db = 10 * Math.log10(power / buffer.length + 1e-12);
         // Map digital RMS to a relative level. Faster attack and hysteresis keep speech readable.
         const raw = Math.min(
           100,
           Math.max(0, ((db + 66 + (gain.current - 50) * 0.52) * 100) / 60),
         );
-        const side =
-          channels === 1 || raw < 5
-            ? 0
-            : direction(left, right, l, r, audio.sampleRate);
-        look(Math.round(side * 100) / 100);
-        if (side !== 0) setStereo("directional");
         smoothed += (raw - smoothed) * (raw > smoothed ? 0.6 : 0.16);
         state =
           smoothed >= 70
@@ -156,8 +122,6 @@ export function useMeter() {
     error,
     signal,
     level,
-    gaze,
-    stereo,
     start,
     stop,
     sensitivity,

@@ -1,3 +1,4 @@
+import { usePointerGaze } from "./usePointerGaze";
 import type { Signal } from "./audio";
 import { drawDisplay, faceAnimator } from "./display";
 import {
@@ -68,20 +69,13 @@ class Boundary extends Component<{ children: ReactNode; fail: () => void }> {
   }
 }
 
-function FlatMonitor({
-  level,
-  signal,
-  gaze,
-}: {
-  level: number;
-  signal: Signal;
-  gaze: number;
-}) {
+function FlatMonitor({ level, signal }: { level: number; signal: Signal }) {
+  const pointer = usePointerGaze();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const value = useRef({ level, signal, gaze });
+  const value = useRef({ level, signal });
   useEffect(() => {
-    value.current = { level, signal, gaze };
-  }, [level, signal, gaze]);
+    value.current = { level, signal };
+  }, [level, signal]);
   useEffect(() => {
     const ctx = canvas.current!.getContext("2d")!;
     ctx.setTransform(610.2 / 810, 102.8 / 810, 0, 345.72 / 490, 458.14, 97.47);
@@ -93,11 +87,22 @@ function FlatMonitor({
       prev = performance.now();
     const animate = faceAnimator();
     function draw(time: number) {
-      const { level, signal, gaze } = value.current;
+      const { level, signal } = value.current;
+      const p = pointer.current;
+      const box = ctx.canvas.getBoundingClientRect();
+      const scale = Math.min(box.width / 1360, box.height / 1080);
+      const dx = p.active
+        ? (p.x - box.left - box.width / 2 - 83 * scale) / box.width
+        : 0;
+      const dy = p.active
+        ? (p.y - box.top - box.height / 2 + 206 * scale) / box.height
+        : 0;
       const pose = animate(
         level,
         signal,
-        gaze,
+
+        dx,
+        dy,
         (time - prev) / 1000,
         reduced.matches,
       );
@@ -150,8 +155,7 @@ function App() {
     mode,
     signal,
     level,
-    gaze,
-    stereo,
+
     start,
     stop,
     error,
@@ -480,7 +484,7 @@ function App() {
                       <FlatMonitor
                         key={i}
                         level={level}
-                        gaze={gaze}
+
                         signal={signal}
                       />
                     ) : (
@@ -499,7 +503,7 @@ function App() {
                   <Scene
                     parts={parts}
                     level={level}
-                    gaze={gaze}
+
                     signal={signal}
                     selected={selected}
                     hover={hover}
@@ -661,15 +665,6 @@ function App() {
               </button>
               {settings && (
                 <div className="controls">
-                  {running && (
-                    <small>
-                      {stereo === "directional"
-                        ? "סטריאו · המבט מגיב לכיוון הקול"
-                        : stereo === "mono"
-                          ? "מונו · המבט נשאר במרכז"
-                          : "ממתין להבדל בין ערוצי שמאל וימין"}
-                    </small>
-                  )}
                   <label htmlFor="gain">
                     רגישות המיקרופון <bdi>{sensitivity}%</bdi>
                   </label>

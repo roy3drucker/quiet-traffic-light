@@ -1,41 +1,57 @@
 import type { Signal } from "./audio";
-type Pose = [number, Signal, number, number];
+
+export type Pose = [number, Signal, number, number, number];
+// Exact critically damped response. Preserve velocity on direction changes.
+function axis() {
+  let position = 0,
+    velocity = 0;
+  return (target: number, dt: number) => {
+    const rate = 28,
+      offset = position - target,
+      decay = Math.exp(-rate * dt);
+    const step = (velocity + rate * offset) * dt;
+    position = target + (offset + step) * decay;
+    velocity = (velocity - rate * step) * decay;
+    if (Math.abs(position - target) < 0.0003 && Math.abs(velocity) < 0.008) {
+      position = target;
+      velocity = 0;
+    }
+    return position;
+  };
+}
 export function faceAnimator() {
-  let eye = 0,
-    phase = 0,
-    previous = "";
+  const horizontal = axis(),
+    vertical = axis();
+  let phase = 0,
+    previous: Pose | undefined;
   return (
     level: number,
     state: Signal,
-    gaze: number,
+    dx: number,
+    dy: number,
     dt: number,
     reduced: boolean,
   ): Pose | null => {
     const active = state !== -1 && level > 4;
-    const target = active ? gaze : 0;
-    eye =
-      reduced || state === -1
-        ? target
-        : eye +
-          (target - eye) *
-            (1 - Math.exp(-Math.min(dt, 0.1) * (target === 0 ? 6 : 14)));
+    const delta = Math.min(dt, 0.1);
+    const x = reduced ? 0 : horizontal(Math.tanh(dx * 2.25), delta);
+    const y = reduced ? 0 : vertical(Math.tanh(dy * 2.25), delta);
     phase =
       active && !reduced
-        ? (phase + dt * (4 + level * 0.05)) % (2 * Math.PI)
+        ? (phase + delta * (4 + level * 0.05)) % (2 * Math.PI)
         : 0;
     const pose: Pose = [
       active ? level : 0,
       state,
-      Math.round(eye * 60) / 60,
+      x,
+      y,
       Math.floor(phase * 5) / 5,
     ];
-    const key = pose.join(":");
-    if (key === previous) return null;
-    previous = key;
+    if (previous && previous.every((v, i) => v === pose[i])) return null;
+    previous = pose;
     return pose;
   };
 }
-
 const colors = ["#40ff80", "#ffac22", "#ff313e"];
 const cores = ["#e1ffea", "#fff1c2", "#ffe1de"];
 export function drawDisplay(
@@ -43,6 +59,7 @@ export function drawDisplay(
   level: number,
   signal: Signal = -1,
   gaze = 0,
+  vertical = 0,
   phase = 0,
 ) {
   const mood = Math.max(0, signal),
@@ -84,8 +101,8 @@ export function drawDisplay(
     c.shadowBlur = 0;
     c.save();
     c.clip(shape);
-    const px = gaze * 67,
-      py = mood === 1 ? -4 : 3;
+    const px = gaze * 65,
+      py = 3 + vertical * 29;
     // Glassy dark pupils, with the same catchlight on both sides.
     c.fillStyle = "#071012";
     c.beginPath();
@@ -93,7 +110,15 @@ export function drawDisplay(
     c.fill();
     c.fillStyle = "white";
     c.beginPath();
-    c.ellipse(px - 19, mood === 1 ? -6 : py - 39, 12, 16, -0.3, 0, Math.PI * 2);
+    c.ellipse(
+      px - 19,
+      mood === 1 ? py - 2 : py - 39,
+      12,
+      16,
+      -0.3,
+      0,
+      Math.PI * 2,
+    );
     c.fill();
     if (mood === 1) {
       c.fillStyle = "#ffb337";

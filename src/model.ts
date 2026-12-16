@@ -1,4 +1,4 @@
-import type { Signal } from "./audio";
+import type { Pose } from "./display";
 import { drawDisplay } from "./display";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -402,13 +402,8 @@ export function model() {
   box(head, [0, 0, 5.3], [163, 99, 1], "#090a0c");
   const screen = paint(810, 490, (c) => drawDisplay(c, 0));
   plane(head, [0, 0, 5.9], 162, 98, screen, true).material.toneMapped = false;
-  const paintFace = (
-    level: number,
-    signal: Signal,
-    gaze: number,
-    phase: number,
-  ) => {
-    drawDisplay(screen.image.getContext("2d")!, level, signal, gaze, phase);
+  const paintFace = (...pose: Pose) => {
+    drawDisplay(screen.image.getContext("2d")!, ...pose);
     screen.needsUpdate = true;
   };
   box(head, [74, -53.3, 4.6], [2, 0.65, 0.4], white);
