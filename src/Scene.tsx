@@ -15,6 +15,7 @@ import { model } from "./model";
 export type SceneProps = {
   parts: boolean[];
   level: number;
+  gaze: number;
   signal: Signal;
   selected: number | null;
   hover: number | null;
@@ -36,6 +37,7 @@ const anchors = [
 function Rig({
   parts: shown,
   level,
+  gaze,
   signal,
   selected,
   hover,
@@ -210,6 +212,7 @@ function Rig({
       <CursorRig
         head={head}
         level={level}
+        gaze={gaze}
         signal={signal}
         manual={rotate}
         paint={paintFace}

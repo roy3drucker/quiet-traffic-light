@@ -1,155 +1,160 @@
 import type { Signal } from "./audio";
-
-// A small idle movement only previews the mechanism before microphone access.
-export function needleTarget(
-  level: number,
-  signal: Signal,
-  seconds: number,
-  reduced: boolean,
-) {
-  if (signal !== -1) return level;
-  return reduced
-    ? 9
-    : 9 + 5 * Math.sin(seconds * 2.3) + 2 * Math.sin(seconds * 4.8);
+type Pose = [number, Signal, number, number];
+export function faceAnimator() {
+  let eye = 0,
+    phase = 0,
+    previous = "";
+  return (
+    level: number,
+    state: Signal,
+    gaze: number,
+    dt: number,
+    reduced: boolean,
+  ): Pose | null => {
+    const active = state !== -1 && level > 4;
+    const target = active ? gaze : 0;
+    eye =
+      reduced || state === -1
+        ? target
+        : eye +
+          (target - eye) *
+            (1 - Math.exp(-Math.min(dt, 0.1) * (target === 0 ? 6 : 14)));
+    phase =
+      active && !reduced
+        ? (phase + dt * (4 + level * 0.05)) % (2 * Math.PI)
+        : 0;
+    const pose: Pose = [
+      active ? level : 0,
+      state,
+      Math.round(eye * 60) / 60,
+      Math.floor(phase * 5) / 5,
+    ];
+    const key = pose.join(":");
+    if (key === previous) return null;
+    previous = key;
+    return pose;
+  };
 }
-const colors = ["#61ff8b", "#ffb439", "#ff414e"];
-const scale = [
-  "#44ff19",
-  "#50ff16",
-  "#62ff14",
-  "#88ff11",
-  "#c8ff0b",
-  "#fff10c",
-  "#ffbc08",
-  "#ff8808",
-  "#ff4b0b",
-  "#ff2011",
-  "#ff1018",
-];
+
+const colors = ["#40ff80", "#ffac22", "#ff313e"];
+const cores = ["#e1ffea", "#fff1c2", "#ffe1de"];
 export function drawDisplay(
   c: CanvasRenderingContext2D,
   level: number,
   signal: Signal = -1,
-  x = 0,
-  y = 0,
+  gaze = 0,
+  phase = 0,
 ) {
-  const state = Math.max(0, signal);
-  const color = colors[state];
+  const mood = Math.max(0, signal),
+    color = colors[mood],
+    core = cores[mood];
   c.save();
-  c.fillStyle = "#030405";
+  c.fillStyle = "#030406";
   c.fillRect(0, 0, 810, 490);
   c.translate(405, 0);
-  c.lineJoin = "round";
-  c.lineCap = "round";
-  const stroke = (path: Path2D, width = 10, ink = color) => {
-    c.strokeStyle = ink;
-    c.lineWidth = width;
-    c.shadowColor = color;
-    c.shadowBlur = 19;
-    c.stroke(path);
-    c.shadowBlur = 4;
-    c.stroke(path);
-    c.shadowBlur = 0;
-  };
-  // Bezel, headphones and binary eyes.
-  c.save();
-  c.translate(26 * x, 14 * y);
-  const frame = new Path2D();
-  frame.roundRect(-199, 40, 398, 195, 49);
-  stroke(frame, 8);
   for (const side of [-1, 1]) {
-    const ear = new Path2D();
-    ear.roundRect(side * 222 - 8, 99, 16, 79, 8);
-    c.fillStyle = color;
+    c.save();
+    c.translate(side * 154, 193);
+    const halo = c.createRadialGradient(0, 0, 60, 0, 0, 208);
+    halo.addColorStop(0, color + "5e");
+    halo.addColorStop(1, color + "00");
+    c.fillStyle = halo;
+    c.fillRect(-210, -202, 420, 408);
+    const shape = new Path2D();
+    shape.roundRect(-128, -113, 256, 226, 64);
+    const fill = c.createLinearGradient(0, -113, 0, 113);
+    fill.addColorStop(0, color);
+    fill.addColorStop(0.27, core);
+    fill.addColorStop(0.65, "#fff");
+    fill.addColorStop(1, color);
+    c.save();
+    if (mood === 2) {
+      c.beginPath();
+      c.moveTo(-side * 140, -14);
+      c.lineTo(side * 140, -118);
+      c.lineTo(side * 140, 130);
+      c.lineTo(-side * 140, 130);
+      c.closePath();
+      c.clip();
+    }
+    c.shadowBlur = 22;
     c.shadowColor = color;
-    c.shadowBlur = 19;
-    c.fill(ear);
+    c.fillStyle = fill;
+    c.fill(shape);
     c.shadowBlur = 0;
     c.save();
-    c.translate(side * 93 + x * 14, 137 + y * 8);
-    const digit = new Path2D();
-    if (state === 0 || (state === 1 && side === -1)) {
-      digit.moveTo(-24, -23);
-      digit.lineTo(5, -43);
-      digit.lineTo(5, 42);
-      digit.moveTo(-24, 42);
-      digit.lineTo(31, 42);
-    } else
-      digit.ellipse(
-        0,
-        state === 2 ? 11 : 0,
-        29,
-        state === 2 ? 34 : 44,
-        0,
-        0,
-        Math.PI * 2,
-      );
-    stroke(
-      digit,
-      13,
-      state === 2 ? "#ff9190" : state === 1 ? "#ffdc85" : "#abffbf",
-    );
-    if (state === 2) {
-      const brow = new Path2D();
-      brow.moveTo(-side * 53, -25);
-      brow.lineTo(side * 58, -74);
-      stroke(brow, 14);
+    c.clip(shape);
+    const px = gaze * 67,
+      py = mood === 1 ? -4 : 3;
+    // Glassy dark pupils, with the same catchlight on both sides.
+    c.fillStyle = "#071012";
+    c.beginPath();
+    c.ellipse(px, py, 54, 76, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "white";
+    c.beginPath();
+    c.ellipse(px - 19, mood === 1 ? -6 : py - 39, 12, 16, -0.3, 0, Math.PI * 2);
+    c.fill();
+    if (mood === 1) {
+      c.fillStyle = "#ffb337";
+      c.fillRect(-130, -114, 260, 79);
+      c.fillStyle = "#562608";
+      c.fillRect(-130, -37, 260, 10);
+    }
+    c.fillStyle = color + "40";
+    for (let y = -114; y <= 114; y += 9) c.fillRect(-130, y, 260, 2.7);
+    c.restore();
+    c.restore();
+    if (mood === 2) {
+      c.save();
+      c.scale(side, 1);
+
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(-125, -20);
+      c.lineTo(124, -112);
+      c.strokeStyle = "#400409";
+      c.lineWidth = 36;
+      c.stroke();
+      c.shadowColor = color;
+      c.shadowBlur = 25;
+      c.lineWidth = 20;
+      c.strokeStyle = color;
+      c.stroke();
+      c.lineWidth = 8;
+      c.strokeStyle = "#ffb2ab";
+      c.stroke();
+      c.restore();
     }
     c.restore();
   }
-  c.fillStyle = "#030405";
-  c.fillRect(-66, 214, 132, 42);
-  const mouth = new Path2D();
-  if (state === 0) {
-    mouth.moveTo(-33, 218);
-    mouth.lineTo(33, 218);
-    mouth.bezierCurveTo(33, 270, -33, 270, -33, 218);
-    mouth.closePath();
-  } else if (state === 1) {
-    mouth.moveTo(-46, 237);
-    mouth.bezierCurveTo(-24, 187, -10, 267, 12, 229);
-    mouth.quadraticCurveTo(30, 204, 48, 237);
-  } else {
-    mouth.roundRect(-46, 213, 92, 41, 11);
-    for (const x of [-21, 8, 31]) {
-      mouth.moveTo(x, 214);
-      mouth.lineTo(x, 230);
-    }
-    for (const x of [-31, -4, 21]) {
-      mouth.moveTo(x, 253);
-      mouth.lineTo(x, 241);
-    }
-  }
-  stroke(mouth, 8);
-  c.restore();
-  // The arc runs from green to red. The needle uses the full continuous level.
-  c.translate(0, 438);
-  const sweep = 1.06;
-  scale.forEach((ink, i) => {
+  // A mirrored bank of curved, hollow segments. Silence leaves only the outline.
+  const power = signal === -1 || level <= 4 ? 0 : level / 100;
+  const arc = [42, 10, -34][mood];
+  for (let i = -10; i <= 10; i++) {
+    const t = i / 10,
+      d = Math.abs(t);
+    const wave =
+      Math.sin(phase - 5 * d) ** 2 * 0.62 + Math.cos(phase + 9 * d) ** 2 * 0.38;
+    const h = 15 + power * (1 - d * 0.72) * (36 + wave * 67);
+    const lit = power > 0 && d <= power * 1.04;
     c.save();
-    c.rotate(-sweep + (i * 2 * sweep) / (scale.length - 1));
-    c.fillStyle = ink;
-    c.shadowColor = ink;
-    c.shadowBlur = 11;
-    const block = new Path2D();
-    block.roundRect(-13, -157, 26, 33, 3);
-    c.fill(block);
+    c.translate(t * 181, 371 + arc * (0.52 - t * t));
+    c.rotate(Math.atan((-2 * arc * t) / 181));
+    c.beginPath();
+    c.roundRect(-6, -h / 2, 12, h, 6);
+    c.lineWidth = 2.5;
+    c.strokeStyle = "#707881";
+    if (lit) {
+      c.shadowColor = color;
+      c.shadowBlur = 16;
+      c.fillStyle = color;
+      c.fill();
+      c.shadowBlur = 5;
+      c.strokeStyle = core;
+    }
+    c.stroke();
     c.restore();
-  });
-  c.rotate((level / 50 - 1) * sweep);
-  c.shadowColor = "#ffffffaa";
-  c.shadowBlur = 9;
-  c.fillStyle = "#fff";
-  c.beginPath();
-  c.moveTo(-7, 0);
-  c.lineTo(-3, -115);
-  c.lineTo(3, -115);
-  c.lineTo(7, 0);
-  c.fill();
-  c.shadowBlur = 0;
-  c.fillStyle = "#81858b";
-  c.beginPath();
-  c.arc(0, 0, 20, 0, Math.PI * 2);
-  c.fill();
+  }
   c.restore();
 }

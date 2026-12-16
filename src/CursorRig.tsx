@@ -2,20 +2,22 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, MathUtils } from "three";
 import type { Signal } from "./audio";
-import { needleTarget } from "./display";
+import { faceAnimator } from "./display";
 type Props = {
   children: ReactNode;
   head: Group;
   level: number;
+  gaze: number;
   signal: Signal;
   manual: boolean;
-  paint: (count: number, signal: Signal, x: number, y: number) => void;
+  paint: (level: number, signal: Signal, gaze: number, phase: number) => void;
 };
 const ease = (v: number) => 2 * MathUtils.smoothstep(v, -1, 1) - 1;
 export function CursorRig({
   children,
   head,
   level,
+  gaze,
   signal,
   manual,
   paint,
@@ -33,11 +35,10 @@ export function CursorRig({
     y: 0,
     bodyX: 0,
     bodyY: 0,
-    needle: 9,
-    time: 0,
+
     phase: 0,
   });
-  const last = useRef("");
+  const animate = useRef(faceAnimator());
   useEffect(() => {
     const t = target.current;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -115,17 +116,8 @@ export function CursorRig({
       "YXZ",
     );
     head.rotation.set(0.095 * s.y, 0.21 * s.x, -0.024 * s.x, "YXZ");
-    s.time += dt;
-    const goal = needleTarget(level, signal, s.time, t.reduced);
-    s.needle = follow(s.needle, goal, goal > s.needle ? 18 : 11);
-    const px = Math.round(s.x * 36),
-      py = Math.round(s.y * 36),
-      value = Math.round(s.needle * 4) / 4;
-    const key = [px, py, value, signal].join(",");
-    if (last.current !== key) {
-      paint(value, signal, px / 36, py / 36);
-      last.current = key;
-    }
+    const pose = animate.current(level, signal, gaze, dt, t.reduced);
+    if (pose) paint(...pose);
   }, -1);
   return (
     <group ref={pivot} position={[8, 54, 0]}>

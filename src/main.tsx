@@ -1,5 +1,5 @@
 import type { Signal } from "./audio";
-import { drawDisplay, needleTarget } from "./display";
+import { drawDisplay, faceAnimator } from "./display";
 import {
   Component,
   lazy,
@@ -68,12 +68,20 @@ class Boundary extends Component<{ children: ReactNode; fail: () => void }> {
   }
 }
 
-function FlatMonitor({ level, signal }: { level: number; signal: Signal }) {
+function FlatMonitor({
+  level,
+  signal,
+  gaze,
+}: {
+  level: number;
+  signal: Signal;
+  gaze: number;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const value = useRef({ level, signal });
+  const value = useRef({ level, signal, gaze });
   useEffect(() => {
-    value.current = { level, signal };
-  }, [level, signal]);
+    value.current = { level, signal, gaze };
+  }, [level, signal, gaze]);
   useEffect(() => {
     const ctx = canvas.current!.getContext("2d")!;
     ctx.setTransform(610.2 / 810, 102.8 / 810, 0, 345.72 / 490, 458.14, 97.47);
@@ -82,22 +90,19 @@ function FlatMonitor({ level, signal }: { level: number; signal: Signal }) {
     ctx.clip();
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let id = 0,
-      prev = -1,
-      needle = 9,
-      last = "";
+      prev = performance.now();
+    const animate = faceAnimator();
     function draw(time: number) {
-      const { level, signal } = value.current;
-      const target = needleTarget(level, signal, time / 1000, reduced.matches);
-      needle = reduced.matches
-        ? target
-        : needle +
-          (target - needle) * (1 - Math.exp((-14 * (time - prev)) / 1000));
+      const { level, signal, gaze } = value.current;
+      const pose = animate(
+        level,
+        signal,
+        gaze,
+        (time - prev) / 1000,
+        reduced.matches,
+      );
+      if (pose) drawDisplay(ctx, ...pose);
       prev = time;
-      const key = signal + ":" + Math.round(needle * 4);
-      if (key !== last) {
-        drawDisplay(ctx, needle, signal);
-        last = key;
-      }
       id = requestAnimationFrame(draw);
     }
     draw(performance.now());
@@ -141,8 +146,18 @@ function App() {
   const [collapsed, collapse] = useState(false);
   const [hint, say] = useState("");
   const timer = useRef<number>(0);
-  const { mode, signal, level, start, stop, error, sensitivity, adjust } =
-    useMeter();
+  const {
+    mode,
+    signal,
+    level,
+    gaze,
+    stereo,
+    start,
+    stop,
+    error,
+    sensitivity,
+    adjust,
+  } = useMeter();
   const complete = parts.every(Boolean),
     running = mode === "live",
     waiting = mode === "waiting";
@@ -462,7 +477,12 @@ function App() {
                   (i) =>
                     parts[i] &&
                     (i === 3 ? (
-                      <FlatMonitor key={i} level={level} signal={signal} />
+                      <FlatMonitor
+                        key={i}
+                        level={level}
+                        gaze={gaze}
+                        signal={signal}
+                      />
                     ) : (
                       <img
                         key={i}
@@ -479,6 +499,7 @@ function App() {
                   <Scene
                     parts={parts}
                     level={level}
+                    gaze={gaze}
                     signal={signal}
                     selected={selected}
                     hover={hover}
@@ -640,6 +661,13 @@ function App() {
               </button>
               {settings && (
                 <div className="controls">
+                  {running && (
+                    <small>
+                      {stereo
+                        ? "סטריאו · המבט מגיב לכיוון הקול"
+                        : "לא זוהה סטריאו · המבט נשאר במרכז"}
+                    </small>
+                  )}
                   <label htmlFor="gain">
                     רגישות המיקרופון <bdi>{sensitivity}%</bdi>
                   </label>

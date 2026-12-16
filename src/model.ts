@@ -400,10 +400,15 @@ export function model() {
   box(head, [0, -1, 0], [171, 110, 9], "#191a1d", 3);
   box(head, [0, 0, 4], [168, 105, 2.5], "#303135", 1);
   box(head, [0, 0, 5.3], [163, 99, 1], "#090a0c");
-  const screen = paint(810, 490, (c) => drawDisplay(c, 9));
+  const screen = paint(810, 490, (c) => drawDisplay(c, 0));
   plane(head, [0, 0, 5.9], 162, 98, screen, true).material.toneMapped = false;
-  const paintFace = (count: number, signal: Signal, x: number, y: number) => {
-    drawDisplay(screen.image.getContext("2d")!, count, signal, x, y);
+  const paintFace = (
+    level: number,
+    signal: Signal,
+    gaze: number,
+    phase: number,
+  ) => {
+    drawDisplay(screen.image.getContext("2d")!, level, signal, gaze, phase);
     screen.needsUpdate = true;
   };
   box(head, [74, -53.3, 4.6], [2, 0.65, 0.4], white);
