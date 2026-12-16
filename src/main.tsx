@@ -144,19 +144,27 @@ function FlatMonitor({
 }
 function App() {
   const [room, setRoom] = useState(false);
-  const [closeUp, setCloseUp] = useState(
-    () => matchMedia("(orientation: portrait)").matches,
-  );
+  const [closeUp, setCloseUp] = useState(false);
+  const overview = room && !closeUp;
+  function toggleDetail() {
+    clear();
+    setCloseUp(!closeUp);
+    requestAnimationFrame(() =>
+      document.getElementById("room-zoom")?.focus({ preventScroll: true }),
+    );
+  }
   function switchView(next: boolean) {
     if (next === room) return;
     clear();
     if (!next && !parts.every(Boolean)) stop();
+    setCloseUp(false);
     setRoom(next);
   }
 
   const [parts, setParts] = useState(full),
     [selected, select] = useState<number | null>(null),
     [hover, highlight] = useState<number | null>(null);
+  const visibleParts = room ? full : parts;
   const [zoom, scale] = useState(1),
     [home, center] = useState(0),
     [rotate, spin] = useState(false);
@@ -266,6 +274,10 @@ function App() {
   }
   function pick(i: number) {
     say("");
+    if (room) {
+      select(selected === i ? null : i);
+      return;
+    }
     if (i >= 4 || !parts[i]) {
       toggle(i);
       return;
@@ -277,7 +289,7 @@ function App() {
     connect(selected, i);
   }
   function begin(e: React.PointerEvent<HTMLButtonElement>, index: number) {
-    if (e.button !== 0) return;
+    if (room || e.button !== 0) return;
     suppress.current = false;
     drag.current = { x: e.clientX, y: e.clientY, index, moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -362,7 +374,7 @@ function App() {
     void start();
   }
   const connection =
-    selected === null
+    room || selected === null
       ? ""
       : selected !== 0 && !parts[0]
         ? "יש להוסיף לוח פיתוח"
@@ -485,7 +497,15 @@ function App() {
         id="surface"
         aria-labelledby={room ? "room-tab" : "lab-tab"}
         role="tabpanel"
-        className={room ? "classroom" : collapsed ? "wide" : ""}
+        className={
+          overview
+            ? "classroom"
+            : room
+              ? "wide detail"
+              : collapsed
+                ? "wide"
+                : ""
+        }
       >
         <aside id="parts" className={panel ? "expanded" : ""}>
           <div className="panelHeading">
@@ -535,7 +555,7 @@ function App() {
           </div>
         </aside>
         <section className="bench" aria-label="משטח עבודה">
-          {collapsed && (
+          {!room && collapsed && (
             <button
               className="restore"
               title="הצגת רכיבים"
@@ -552,7 +572,7 @@ function App() {
               <div className="fallback">
                 {[5, 3, 1, 0, 2, 4].map(
                   (i) =>
-                    parts[i] &&
+                    visibleParts[i] &&
                     (i === 3 ? (
                       <FlatMonitor
                         key={i}
@@ -574,8 +594,8 @@ function App() {
               <Boundary fail={fail}>
                 <Suspense fallback={null}>
                   <Scene
-                    paused={room}
-                    parts={parts}
+                    paused={overview}
+                    parts={visibleParts}
                     level={level}
 
                     signal={signal}
@@ -586,7 +606,10 @@ function App() {
                     sizes={sizes}
                     resize={resize}
                     zoom={zoom}
-                    wide={collapsed && matchMedia("(min-width:761px)").matches}
+                    wide={
+                      (room || collapsed) &&
+                      matchMedia("(min-width:761px)").matches
+                    }
                     home={home}
                     ready={ready}
                     fail={fail}
@@ -598,7 +621,7 @@ function App() {
               <div
                 key={n}
                 className={"pin pin" + j + (selected === n ? " chosen" : "")}
-                hidden={!parts[n] || !live || rotate}
+                hidden={!visibleParts[n] || !live || rotate}
               >
                 <span data-terminal={n} onClick={() => pick(n)} />
                 <button
@@ -626,7 +649,7 @@ function App() {
                 strokeLinecap="round"
               />
             </svg>
-            {!parts.some(Boolean) && (
+            {!visibleParts.some(Boolean) && (
               <button className="blank" onClick={reset}>
                 <PlusIcon />
                 הוספת כל הרכיבים
@@ -680,12 +703,19 @@ function App() {
             <CubeIcon />
             רכיבים
           </button>
-          {room && (
+          {room && closeUp && (
+            <button id="room-zoom" className="back-room" onClick={toggleDetail}>
+              <MagnifyingGlassMinusIcon />
+              חזרה לכיתה
+            </button>
+          )}
+          {overview && (
             <div className="room-stage" onPointerDown={() => configure(false)}>
               <button
-                className={"room-view" + (closeUp ? " close-up" : "")}
-                onClick={() => setCloseUp(!closeUp)}
-                aria-label={closeUp ? "הצגת הכיתה כולה" : "הגדלת מסך הכיתה"}
+                id="room-zoom"
+                className="room-view"
+                onClick={toggleDetail}
+                aria-label="הגדלת מסך הכיתה"
               >
                 <span className="room-photo">
                   <img
@@ -695,11 +725,7 @@ function App() {
                   <FlatMonitor room level={level} signal={signal} />
                 </span>
                 <span className="zoom-icon">
-                  {closeUp ? (
-                    <MagnifyingGlassMinusIcon />
-                  ) : (
-                    <MagnifyingGlassPlusIcon />
-                  )}
+                  <MagnifyingGlassPlusIcon />
                 </span>
               </button>
             </div>

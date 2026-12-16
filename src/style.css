@@ -910,15 +910,12 @@ input {
 .room-view:active {
   transform: none;
 }
-.room-view.close-up {
-  cursor: zoom-out;
-}
+
 .room-photo {
   position: relative;
   flex: none;
   width: min(100cqw, 177.68cqh);
   aspect-ratio: 1672/941;
-  transition: transform 0.6s cubic-bezier(0.22, 0.75, 0.2, 1);
 }
 .room-photo img {
   width: 100%;
@@ -937,9 +934,7 @@ input {
   border-radius: 3%;
   pointer-events: none;
 }
-.close-up .room-photo {
-  transform: scale(3.25) translate(1%, 19%);
-}
+
 .zoom-icon {
   position: absolute;
   bottom: 14px;
@@ -989,11 +984,7 @@ input {
     pointer-events: none;
   }
 }
-@media (orientation: portrait) {
-  .close-up .room-photo {
-    transform: scale(3.75) translate(1%, 19%);
-  }
-}
+
 @media (max-height: 560px) {
   .room-stage,
   .classroom .room-stage {
@@ -1005,4 +996,36 @@ input {
 }
 .classroom .pin {
   display: none;
+}
+
+.detail .open {
+  display: none;
+}
+.back-room {
+  position: absolute;
+  direction: rtl;
+  right: 24px;
+  top: 24px;
+  background: white;
+  color: var(--blue);
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow);
+  font-weight: 800;
+}
+@media (max-width: 760px) {
+  .back-room {
+    right: 14px;
+    top: 54px;
+    padding: 6px 12px;
+    font-size: 15px;
+  }
+}
+@media (max-height: 560px) {
+  .back-room {
+    top: auto;
+    bottom: 75px;
+    right: 12px;
+  }
 }
