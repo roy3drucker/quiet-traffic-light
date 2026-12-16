@@ -1,3 +1,4 @@
+import logo from "./images/shhheket.svg";
 import classroom from "./images/classroom-hd.webp";
 import equipment from "./images/desk.webp";
 import { usePointerGaze } from "./usePointerGaze";
@@ -349,15 +350,9 @@ function App() {
   return (
     <>
       <header>
-        <div className="brand">
-          <img
-            src={import.meta.env.BASE_URL + "signal.svg"}
-            alt=""
-            width="42"
-            height="42"
-          />
-          <h1>רמזור שקט</h1>
-        </div>
+        <h1 className="brand">
+          <img src={logo} alt="ShhheKet — רמזור שקט" width="654" height="138" />
+        </h1>
         <div
           role="tablist"
           aria-label="תצוגה"

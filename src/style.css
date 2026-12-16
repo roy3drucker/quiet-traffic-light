@@ -71,12 +71,13 @@ header {
   background: white;
 }
 .brand {
-  gap: 12px;
+  width: clamp(180px, 16vw, 218px);
+  flex-shrink: 0;
 }
-h1 {
-  font-size: 29px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
+.brand img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .actions {
   gap: 16px;
@@ -454,13 +455,7 @@ input {
     padding-inline: 14px;
   }
   .brand {
-    gap: 8px;
-  }
-  .brand img {
-    width: 34px;
-  }
-  h1 {
-    font-size: 22px;
+    width: min(180px, calc(100vw - 178px));
   }
   .actions {
     gap: 6px;
