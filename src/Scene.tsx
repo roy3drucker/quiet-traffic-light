@@ -13,6 +13,7 @@ import { MathUtils, Mesh, Vector3 } from "three";
 import { model } from "./model";
 
 export type SceneProps = {
+  paused: boolean;
   parts: boolean[];
   level: number;
 
@@ -225,6 +226,7 @@ function Rig({
 export default function Scene(props: SceneProps) {
   return (
     <Canvas
+      frameloop={props.paused ? "never" : "always"}
       dpr={[1, 1.7]}
       gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
     >

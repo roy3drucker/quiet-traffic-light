@@ -27,6 +27,9 @@ import {
   ArrowsClockwiseIcon,
   LinkIcon,
   CubeIcon,
+  ChalkboardTeacherIcon,
+  MagnifyingGlassPlusIcon,
+  MagnifyingGlassMinusIcon,
   XIcon,
   CaretDownIcon,
   SidebarSimpleIcon,
@@ -69,7 +72,15 @@ class Boundary extends Component<{ children: ReactNode; fail: () => void }> {
   }
 }
 
-function FlatMonitor({ level, signal }: { level: number; signal: Signal }) {
+function FlatMonitor({
+  level,
+  signal,
+  room = false,
+}: {
+  room?: boolean;
+  level: number;
+  signal: Signal;
+}) {
   const pointer = usePointerGaze();
   const canvas = useRef<HTMLCanvasElement>(null);
   const value = useRef({ level, signal });
@@ -78,7 +89,15 @@ function FlatMonitor({ level, signal }: { level: number; signal: Signal }) {
   }, [level, signal]);
   useEffect(() => {
     const ctx = canvas.current!.getContext("2d")!;
-    ctx.setTransform(610.2 / 810, 102.8 / 810, 0, 345.72 / 490, 458.14, 97.47);
+    if (!room)
+      ctx.setTransform(
+        610.2 / 810,
+        102.8 / 810,
+        0,
+        345.72 / 490,
+        458.14,
+        97.47,
+      );
     ctx.beginPath();
     ctx.rect(0, 0, 810, 490);
     ctx.clip();
@@ -90,12 +109,14 @@ function FlatMonitor({ level, signal }: { level: number; signal: Signal }) {
       const { level, signal } = value.current;
       const p = pointer.current;
       const box = ctx.canvas.getBoundingClientRect();
-      const scale = Math.min(box.width / 1360, box.height / 1080);
+      const scale = room ? 0 : Math.min(box.width / 1360, box.height / 1080);
       const dx = p.active
-        ? (p.x - box.left - box.width / 2 - 83 * scale) / box.width
+        ? (p.x - box.left - box.width / 2 - 83 * scale) /
+          (room ? innerWidth * 0.75 : box.width)
         : 0;
       const dy = p.active
-        ? (p.y - box.top - box.height / 2 + 206 * scale) / box.height
+        ? (p.y - box.top - box.height / 2 + 206 * scale) /
+          (room ? innerHeight * 0.75 : box.height)
         : 0;
       const pose = animate(
         level,
@@ -112,7 +133,8 @@ function FlatMonitor({ level, signal }: { level: number; signal: Signal }) {
     }
     draw(performance.now());
     return () => cancelAnimationFrame(id);
-  }, []);
+  }, [room]);
+  if (room) return <canvas width={810} height={490} ref={canvas} />;
   return (
     <>
       <img src={assets + "screen.webp"} alt="" />
@@ -121,6 +143,17 @@ function FlatMonitor({ level, signal }: { level: number; signal: Signal }) {
   );
 }
 function App() {
+  const [room, setRoom] = useState(false);
+  const [closeUp, setCloseUp] = useState(
+    () => matchMedia("(orientation: portrait)").matches,
+  );
+  function switchView(next: boolean) {
+    if (next === room) return;
+    clear();
+    if (!next && !parts.every(Boolean)) stop();
+    setRoom(next);
+  }
+
   const [parts, setParts] = useState(full),
     [selected, select] = useState<number | null>(null),
     [hover, highlight] = useState<number | null>(null);
@@ -162,7 +195,7 @@ function App() {
     sensitivity,
     adjust,
   } = useMeter();
-  const complete = parts.every(Boolean),
+  const complete = room || parts.every(Boolean),
     running = mode === "live",
     waiting = mode === "waiting";
   const ready = useCallback(() => show(true), []);
@@ -304,6 +337,12 @@ function App() {
   }
   function reset() {
     clear();
+    if (room) {
+      stop();
+      adjust(50);
+      setCloseUp(false);
+      return;
+    }
     resetView();
     update(full);
     adjust(50);
@@ -386,6 +425,35 @@ function App() {
           />
           <h1>רמזור שקט</h1>
         </div>
+        <div
+          role="tablist"
+          aria-label="תצוגה"
+          className="tabs"
+          onKeyDown={(e) => {
+            if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+              e.preventDefault();
+              const next =
+                e.key === "Home" ? false : e.key === "End" ? true : !room;
+              switchView(next);
+              document.getElementById(next ? "room-tab" : "lab-tab")?.focus();
+            }
+          }}
+        >
+          {["מעבדה", "ממשק בכיתה"].map((label, i) => (
+            <button
+              key={label}
+              role="tab"
+              id={i ? "room-tab" : "lab-tab"}
+              aria-controls="surface"
+              aria-selected={room === !!i}
+              tabIndex={room === !!i ? 0 : -1}
+              onClick={() => switchView(!!i)}
+            >
+              {i ? <ChalkboardTeacherIcon /> : <CubeIcon />}
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="actions">
           <span className="status" data-signal={signal} role="status">
             <i />
@@ -413,7 +481,12 @@ function App() {
           </button>
         </div>
       </header>
-      <main className={collapsed ? "wide" : ""}>
+      <main
+        id="surface"
+        aria-labelledby={room ? "room-tab" : "lab-tab"}
+        role="tabpanel"
+        className={room ? "classroom" : collapsed ? "wide" : ""}
+      >
         <aside id="parts" className={panel ? "expanded" : ""}>
           <div className="panelHeading">
             <h2>
@@ -501,6 +574,7 @@ function App() {
               <Boundary fail={fail}>
                 <Suspense fallback={null}>
                   <Scene
+                    paused={room}
                     parts={parts}
                     level={level}
 
@@ -606,6 +680,30 @@ function App() {
             <CubeIcon />
             רכיבים
           </button>
+          {room && (
+            <div className="room-stage" onPointerDown={() => configure(false)}>
+              <button
+                className={"room-view" + (closeUp ? " close-up" : "")}
+                onClick={() => setCloseUp(!closeUp)}
+                aria-label={closeUp ? "הצגת הכיתה כולה" : "הגדלת מסך הכיתה"}
+              >
+                <span className="room-photo">
+                  <img
+                    src={assets + "classroom.webp"}
+                    alt="כיתה 43 עם מערכת רמזור שקט על שולחן המרצה"
+                  />
+                  <FlatMonitor room level={level} signal={signal} />
+                </span>
+                <span className="zoom-icon">
+                  {closeUp ? (
+                    <MagnifyingGlassMinusIcon />
+                  ) : (
+                    <MagnifyingGlassPlusIcon />
+                  )}
+                </span>
+              </button>
+            </div>
+          )}
           <div className="lower">
             {error || hint || connection ? (
               <div className="notice" role="alert">
@@ -621,6 +719,7 @@ function App() {
                 </button>
               </div>
             ) : (
+              !room &&
               live &&
               parts.some(Boolean) && (
                 <div className="drag">

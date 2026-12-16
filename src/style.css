@@ -843,3 +843,166 @@ input {
     line-height: 1.3;
   }
 }
+
+.tabs {
+  display: flex;
+  background: #edf1f8;
+  border-radius: 15px 15px 0 0;
+  padding: 5px 5px 0;
+  gap: 3px;
+  align-self: end;
+}
+.tabs button {
+  font-size: 17px;
+  font-weight: 800;
+  min-width: 142px;
+  height: 48px;
+  color: #536280;
+  border-radius: 12px 12px 0 0;
+  position: relative;
+}
+.tabs button:hover {
+  background: #ffffff88;
+}
+.tabs [aria-selected="true"] {
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 1px white;
+}
+.tabs [aria-selected="true"]:after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  inset-inline: 17px;
+  height: 3px;
+  background: currentColor;
+  border-radius: 4px;
+}
+.classroom {
+  display: block;
+  background: #f2e6de;
+}
+.classroom .bench {
+  height: 100%;
+  width: 100%;
+}
+.classroom aside,
+.classroom .bench > :not(.room-stage, .lower) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.classroom aside {
+  display: none;
+}
+.room-stage {
+  position: absolute;
+  inset: 0 0 102px;
+  container-type: size;
+}
+.room-view {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  cursor: zoom-in;
+  background: #f2e6de;
+}
+.room-view:active {
+  transform: none;
+}
+.room-view.close-up {
+  cursor: zoom-out;
+}
+.room-photo {
+  position: relative;
+  flex: none;
+  width: min(100cqw, 177.68cqh);
+  aspect-ratio: 1672/941;
+  transition: transform 0.6s cubic-bezier(0.22, 0.75, 0.2, 1);
+}
+.room-photo img {
+  width: 100%;
+  height: 100%;
+  mask-image:
+    linear-gradient(to right, transparent, #000 2%, #000 98%, transparent),
+    linear-gradient(transparent, #000 2%, #000 98%, transparent);
+  mask-composite: intersect;
+}
+.room-photo canvas {
+  position: absolute;
+  left: 39.83%;
+  top: 23.43%;
+  width: 10.47%;
+  height: 10.95%;
+  border-radius: 3%;
+  pointer-events: none;
+}
+.close-up .room-photo {
+  transform: scale(3.25) translate(1%, 19%);
+}
+.zoom-icon {
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 10px;
+  color: var(--blue);
+  box-shadow: var(--shadow);
+}
+.classroom .lower {
+  bottom: 16px;
+}
+@media (max-width: 1000px) {
+  :root {
+    --head: 110px;
+  }
+  header {
+    flex-wrap: wrap;
+    align-content: space-between;
+    padding-top: 10px;
+  }
+  .tabs {
+    order: 3;
+    width: 100%;
+    padding: 3px 3px 0;
+  }
+  .tabs button {
+    height: 42px;
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .classroom .room-stage {
+    inset: 0 0 94px;
+  }
+  .classroom .status {
+    background: white;
+  }
+  header:has(+ .classroom) .status {
+    background: white;
+    padding: 6px 12px;
+    border-radius: 12px;
+    pointer-events: none;
+  }
+}
+@media (orientation: portrait) {
+  .close-up .room-photo {
+    transform: scale(3.75) translate(1%, 19%);
+  }
+}
+@media (max-height: 560px) {
+  .room-stage,
+  .classroom .room-stage {
+    bottom: 68px;
+  }
+  .classroom .lower {
+    bottom: 6px;
+  }
+}
+.classroom .pin {
+  display: none;
+}
