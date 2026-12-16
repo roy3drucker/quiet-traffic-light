@@ -1,32 +1,76 @@
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import {
+  Canvas,
+  useFrame,
+  useThree,
+  type ThreeEvent,
+} from "@react-three/fiber";
 import { OrthographicCamera } from "@react-three/drei";
 import { useEffect, useMemo, useRef } from "react";
-import { MathUtils, Mesh } from "three";
+import { MathUtils, Mesh, Object3D, Vector3 } from "three";
 import { model } from "./model";
-type Props = {
-  active: boolean;
-  paused: boolean;
+import type { Signal } from "./audio";
+export type SceneProps = {
+  parts: boolean[];
+  signal: Signal;
+  selected: number | null;
+  hover: number | null;
+  pick: (n: number) => void;
+  rotate: boolean;
+  zoom: number;
+  home: number;
   ready: () => void;
   fail: () => void;
 };
-function Rig({ paused, ready, fail }: Props) {
-  const { root, lights } = useMemo(model, []);
+const anchors = [
+  [-75, 92, 6],
+  [0, 16, 0],
+  [8, 5, 12],
+];
+function Rig({
+  parts: shown,
+  signal,
+  selected,
+  hover,
+  pick,
+  rotate,
+  zoom,
+  home,
+  ready,
+  fail,
+}: SceneProps) {
+  const { root, lights, parts } = useMemo(model, []);
   const { size, gl } = useThree();
   const angle = useRef(0),
-    time = useRef(0),
-    first = useRef(true);
+    tilt = useRef(0),
+    first = useRef(true),
+    drag = useRef(false);
+  const points = useMemo(() => anchors.map(() => new Vector3()), []);
+  const pins = useRef<HTMLElement[]>([]);
+  useEffect(() => {
+    angle.current = 0;
+    tilt.current = 0;
+  }, [home]);
   useEffect(() => {
     const el = gl.domElement;
-    let last = 0;
+    pins.current = Array.from(document.querySelectorAll<HTMLElement>(".pin"));
+    let x = 0,
+      y = 0;
     const start = (e: PointerEvent) => {
-      last = e.clientX;
+      x = e.clientX;
+      y = e.clientY;
+      drag.current = false;
       el.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
-      if (el.hasPointerCapture(e.pointerId)) {
-        angle.current += (e.clientX - last) * 0.009;
-        last = e.clientX;
-      }
+      if (!el.hasPointerCapture(e.pointerId)) return;
+      const dx = e.clientX - x,
+        dy = e.clientY - y;
+      if (!drag.current && Math.hypot(dx, dy) < 4) return;
+      drag.current = true;
+      angle.current += dx * 0.008;
+      tilt.current = MathUtils.clamp(tilt.current + dy * 0.003, -0.27, 0.45);
+      x = e.clientX;
+      y = e.clientY;
     };
     el.addEventListener("pointerdown", start);
     el.addEventListener("pointermove", move);
@@ -44,56 +88,94 @@ function Rig({ paused, ready, fail }: Props) {
       });
     };
   }, [gl, root, fail]);
-  useFrame(({ pointer, camera }, dt) => {
+  useEffect(() => {
+    parts.forEach((part, i) => {
+      part.visible = shown[i];
+      const highlight = i === hover || i === selected;
+      part.children.forEach((obj) => {
+        if (obj instanceof Mesh && obj.material.emissive)
+          obj.material.emissive.setHex(highlight ? 0x102958 : 0);
+      });
+    });
+    lights.forEach(
+      (lamp, i) =>
+        (lamp.material.opacity =
+          signal === i ? 1 : signal === -1 ? 0.29 : 0.07),
+    );
+  }, [parts, shown, signal, lights, selected, hover]);
+  useFrame(({ camera }, dt) => {
     if (first.current) {
       first.current = false;
       requestAnimationFrame(ready);
     }
-    if (!paused) time.current += Math.min(dt, 0.05);
-    const t = time.current;
-    root.rotation.y = MathUtils.damp(
-      root.rotation.y,
-      angle.current + Math.sin(t * 0.36) * 0.09,
-      9,
-      dt,
-    );
-    camera.position.x = MathUtils.damp(
-      camera.position.x,
-      170 + (paused ? 0 : pointer.x * 16),
-      4,
-      dt,
-    );
+    const delta = Math.min(dt, 0.08);
+    if (rotate) angle.current += delta * 0.26;
+    root.rotation.y = MathUtils.damp(root.rotation.y, angle.current, 13, delta);
     camera.position.y = MathUtils.damp(
       camera.position.y,
-      275 + (paused ? 0 : pointer.y * 12),
-      4,
-      dt,
+      285 + tilt.current * 500,
+      13,
+      delta,
     );
-    camera.lookAt(12, 56, 0);
-    lights.forEach(
-      (l, i) => (l.material.opacity = i === Math.floor(t / 3) % 3 ? 1 : 0.07),
-    );
+    camera.lookAt(8, 54, 0);
+    camera.updateMatrixWorld();
+    root.updateMatrixWorld();
+    const gap = Math.min(112, size.width * 0.125);
+    pins.current.forEach((pin, i) => {
+      const point = points[i]
+        .set(...(anchors[i] as [number, number, number]))
+        .applyMatrix4(parts[[3, 2, 0][i]].matrixWorld)
+        .project(camera);
+      const x = ((1 + point.x) * size.width) / 2,
+        y = ((1 - point.y) * size.height) / 2;
+      const left = x < size.width * 0.5;
+      const dx = MathUtils.clamp(
+        (left ? -1 : 1) * gap * (i === 0 ? 1.08 : i === 1 ? 1.36 : 1.2),
+        56 - x,
+        size.width - 56 - x,
+      );
+      const dy = MathUtils.clamp(
+        (i === 0 ? -1 : 1) * gap * (i === 1 ? 0.68 : 0.85),
+        24 - y,
+        size.height - 24 - y,
+      );
+      pin.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+      pin.style.setProperty("--dx", dx + "px");
+      pin.style.setProperty("--dy", dy + "px");
+      pin.style.setProperty("--length", Math.hypot(dx, dy) + "px");
+      pin.style.setProperty("--angle", Math.atan2(dy, dx) + "rad");
+      pin.style.visibility =
+        x < 0 || x > size.width || y < 0 || y > size.height
+          ? "hidden"
+          : "visible";
+    });
   });
+  function click(e: ThreeEvent<MouseEvent>) {
+    e.stopPropagation();
+    if (drag.current || e.delta > 5) return;
+    let node: Object3D | null = e.object;
+    while (node && node.userData.part === undefined) node = node.parent;
+    if (node) pick(node.userData.part);
+  }
   return (
     <>
       <OrthographicCamera
         makeDefault
-        position={[170, 275, 400]}
-        zoom={Math.min(size.width / 316, size.height / 254)}
-        near={1}
-        far={1000}
+        position={[110, 285, 420]}
+        zoom={Math.min(size.width / 340, size.height / 270) * zoom}
+        near={0.1}
+        far={1600}
       />
       <hemisphereLight intensity={1.85} color="#fffdfa" groundColor="#aaa8aa" />
       <directionalLight position={[-240, 400, 140]} intensity={2.05} />
       <directionalLight position={[300, 100, -150]} intensity={1.1} />
-      <primitive object={root} />
+      <primitive object={root} onClick={click} raycast={() => null} />
     </>
   );
 }
-export default function Scene(props: Props) {
+export default function Scene(props: SceneProps) {
   return (
     <Canvas
-      frameloop={props.active ? "always" : "never"}
       dpr={[1, 1.7]}
       gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
     >

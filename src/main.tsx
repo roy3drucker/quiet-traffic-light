@@ -1,420 +1,552 @@
-import { useRef, useState, useEffect } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowRightIcon, ArrowLeftIcon, PlayIcon } from "@phosphor-icons/react";
-import { motion, useSpring } from "motion/react";
-import { gsap } from "gsap";
-import { SplitText } from "gsap/SplitText";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useGSAP } from "@gsap/react";
-import Lenis from "lenis";
-import "lenis/dist/lenis.css";
-import "@fontsource/instrument-serif/latin-400.css";
-import "@fontsource/instrument-serif/latin-400-italic.css";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/heebo";
-import "@fontsource/jetbrains-mono/latin-400.css";
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowsOutSimpleIcon,
+  CheckIcon,
+  PlusIcon,
+  MinusIcon,
+  PlayIcon,
+  StopIcon,
+  MicrophoneIcon,
+  MicrophoneSlashIcon,
+  SlidersHorizontalIcon,
+  TrashIcon,
+  ArrowsClockwiseIcon,
+  LinkIcon,
+  CubeIcon,
+  XIcon,
+  CaretDownIcon,
+  HandGrabbingIcon,
+} from "@phosphor-icons/react";
+import "@fontsource-variable/assistant";
 import "./style.css";
-import { Hero } from "./Hero";
-import { Problem, Idea, Path, Hardware, Results } from "./Chapters";
-gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
-const ids = [
-  "overview",
-  "problem",
-  "idea",
-  "signal-path",
-  "hardware",
-  "results",
+import { useMeter } from "./audio";
+const Scene = lazy(() => import("./Scene"));
+const assets = import.meta.env.BASE_URL + "images/";
+const names = [
+  "לוח פיתוח",
+  "מטריצה",
+  "זוג מיקרופונים",
+  "מסך",
+  "חוטי חיבור",
+  "כבל וידאו",
 ];
-const mq = matchMedia("(prefers-reduced-motion: reduce)");
-function Action({
-  go,
-  he,
-  reduced,
-}: {
-  go: () => void;
-  he: boolean;
-  reduced: boolean;
-}) {
-  const x = useSpring(0),
-    y = useSpring(0);
-  return (
-    <motion.button
-      className="action"
-      style={{ x, y }}
-      onMouseMove={(e) => {
-        if (
-          !reduced &&
-          matchMedia("(min-width:768px) and (pointer:fine)").matches
-        ) {
-          const r = e.currentTarget.getBoundingClientRect();
-          x.set((e.clientX - r.x - r.width / 2) * 0.12);
-          y.set((e.clientY - r.y - r.height / 2) * 0.2);
-        }
-      }}
-      onMouseLeave={() => {
-        x.set(0);
-        y.set(0);
-      }}
-      onClick={go}
-    >
-      <PlayIcon size={14} weight="fill" />
-      {he ? "להדגמה" : "Try demo"}
-    </motion.button>
-  );
+const details = [
+  "DE10-Lite",
+  "MB-102",
+  "INMP441 × 2",
+  "VGA",
+  "Dupont × 6",
+  "VGA",
+];
+const full = names.map(() => true);
+const needs = [[], [], [1], [], [0, 1, 2], [0, 3]];
+const states = ["שקט", "רעש בינוני", "רעש חזק"];
+class Boundary extends Component<{ children: ReactNode; fail: () => void }> {
+  state = { error: false };
+  static getDerivedStateFromError() {
+    return { error: true };
+  }
+  componentDidCatch() {
+    this.props.fail();
+  }
+  render() {
+    return this.state.error ? null : this.props.children;
+  }
 }
 function App() {
-  const [he, lang] = useState(false),
-    [reduced, reduce] = useState(mq.matches),
-    [active, setActive] = useState(0);
-  const names = he
-    ? ["פתיחה", "הבעיה", "הרעיון", "מסלול האות", "חומרה", "תוצאות"]
-    : ["Overview", "Problem", "Idea", "Signal path", "Hardware", "Results"];
-  const go = useRef<(i: number, instant?: boolean) => void>(() => {});
-  const restore = useRef<number | null>(null);
-  const current = useRef(Math.max(0, ids.indexOf(location.hash.slice(1))));
-  useEffect(() => {
-    const change = () => {
-      restore.current = current.current;
-      reduce(mq.matches);
-    };
-    mq.addEventListener("change", change);
-    return () => mq.removeEventListener("change", change);
+  const [parts, setParts] = useState(full),
+    [selected, select] = useState<number | null>(null),
+    [hover, highlight] = useState<number | null>(null);
+  const [zoom, scale] = useState(1),
+    [home, center] = useState(0),
+    [rotate, spin] = useState(false);
+  const [live, show] = useState(false),
+    [failed, disable] = useState(false),
+    [settings, configure] = useState(false),
+    [panel, expand] = useState(false);
+  const [hint, say] = useState("");
+  const timer = useRef<number>(0);
+  const { mode, signal, level, start, stop, error, sensitivity, adjust } =
+    useMeter();
+  const complete = parts.every(Boolean),
+    running = mode === "live",
+    waiting = mode === "waiting";
+  const ready = useCallback(() => show(true), []);
+  const fail = useCallback(() => {
+    show(false);
+    disable(true);
   }, []);
-  useGSAP(() => {
-    const el = document.querySelector(".loader")!;
-    if (reduced) {
-      gsap.set(el, { display: "none" });
+  const clear = () => {
+    select(null);
+    configure(false);
+    expand(false);
+    say("");
+  };
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") clear();
+    };
+    window.addEventListener("keydown", escape);
+    return () => {
+      clearTimeout(timer.current);
+      window.removeEventListener("keydown", escape);
+    };
+  }, []);
+  function note(s: string) {
+    clearTimeout(timer.current);
+    say(s);
+    timer.current = window.setTimeout(() => say(""), 3000);
+  }
+  function update(next: boolean[]) {
+    stop();
+    select(null);
+    say("");
+    setParts(next.map((v, i) => v && needs[i].every((k) => next[k])));
+  }
+  function toggle(i: number) {
+    const missing = needs[i].filter((n) => !parts[n]);
+    if (!parts[i] && missing.length) {
+      note("תחילה יש להוסיף " + missing.map((n) => names[n]).join(" ו"));
       return;
     }
-    const obj = { n: 0 };
-    gsap.to(obj, {
-      n: 100,
-      duration: 0.46,
-      onUpdate: () => {
-        el.textContent = Math.round(obj.n) + "%";
-      },
-      onComplete: () => {
-        gsap.to(el, { autoAlpha: 0, duration: 0.24 });
-      },
-    });
-  }, []);
-  useGSAP(
-    () => {
-      document.documentElement.lang = he ? "he" : "en";
-      document.documentElement.dir = he ? "rtl" : "ltr";
-      const sections = gsap.utils.toArray<HTMLElement>("section");
-      const mm = gsap.matchMedia();
-      mm.add(
-        { wide: "(min-width:768px)", small: "(max-width:767.99px)" },
-        (ctx) => {
-          const wide = ctx.conditions!.wide && !reduced;
-          const dir = he ? -1 : 1;
-          const track = document.querySelector<HTMLElement>(".track")!;
-          const bar = document.querySelector<HTMLElement>(".progress")!;
-          const lenis = wide
-            ? new Lenis({ lerp: 0.12, allowNestedScroll: true })
-            : null;
-          const tick = (t: number) => lenis?.raf(t * 1000);
-          if (lenis) {
-            lenis.on("scroll", ScrollTrigger.update);
-            gsap.ticker.add(tick);
-            gsap.ticker.lagSmoothing(0);
-          }
-          function update(i: number, progress: number) {
-            current.current = i;
-            setActive(i);
-            bar.style.transform = "scaleX(" + progress + ")";
-          }
-          const pan = wide
-            ? gsap.to(track, {
-                xPercent: (-dir * 500) / 6,
-                ease: "none",
-                onUpdate() {
-                  const p = this.progress();
-                  update(Math.round(p * 5), p);
-                },
-                scrollTrigger: {
-                  trigger: ".panorama",
-                  pin: true,
-                  scrub: 1,
-                  start: "top top",
-                  end: () => "+=" + track.scrollWidth,
-                  invalidateOnRefresh: true,
-                },
-              })
-            : undefined;
-          function vertical() {
-            const index = sections.reduce(
-              (acc, s, i) =>
-                s.getBoundingClientRect().top < innerHeight * 0.45 ? i : acc,
-              0,
-            );
-            const p =
-              scrollY /
-              Math.max(1, document.documentElement.scrollHeight - innerHeight);
-            update(p >= 0.999 ? 5 : index, p);
-          }
-          if (!wide)
-            window.addEventListener("scroll", vertical, { passive: true });
-          go.current = (i, instant = false) => {
-            i = gsap.utils.clamp(0, 5, i);
-            const st = pan?.scrollTrigger;
-            const top = st
-              ? st.start + (i / 5) * (st.end - st.start)
-              : sections[i].getBoundingClientRect().top + scrollY - 60;
-            if (lenis) {
-              lenis.scrollTo(top, { immediate: instant, duration: 0.52 });
-              if (instant) {
-                ScrollTrigger.update();
-                st?.getTween()?.progress(1);
-              }
-            } else
-              window.scrollTo({
-                top,
-                behavior: reduced || instant ? "instant" : "smooth",
-              });
-            if (!instant) history.replaceState(null, "", "#" + ids[i]);
-          };
-          const startIndex = restore.current ?? current.current;
-          restore.current = null;
-          if (!reduced) {
-            sections.forEach((s, i) => {
-              const trigger = wide
-                ? {
-                    trigger: s,
-                    containerAnimation: pan,
-                    start: he ? "right 10%" : "left 90%",
-                    end: he ? "left 90%" : "right 10%",
-                    horizontal: true,
-                  }
-                : { trigger: s, start: "top 85%", end: "bottom 15%" };
-              const enter = { ...trigger, once: true };
-              const head = s.querySelector("h2");
-              if (head)
-                SplitText.create(head, {
-                  type: "lines",
-                  mask: "lines",
-                  autoSplit: true,
-                  onSplit: (split) =>
-                    gsap.from(split.lines, {
-                      yPercent: 105,
-                      duration: 0.8,
-                      ease: "power3.out",
-                      scrollTrigger: enter,
-                    }),
-                });
-              else
-                gsap.from(".line>span", {
-                  yPercent: 110,
-                  stagger: 0.08,
-                  delay: 0.25,
-                  duration: 0.8,
-                  ease: "power3.out",
-                });
-              const img = s.querySelector(".parallax");
-              if (img)
-                gsap.fromTo(
-                  img,
-                  { y: 20 },
-                  {
-                    y: -20,
-                    ease: "none",
-                    scrollTrigger: { ...trigger, scrub: true },
-                  },
-                );
-              if (i === 5)
-                s.querySelectorAll(".counter span").forEach((n) =>
-                  gsap.from(n, {
-                    innerText: 0,
-                    snap: { innerText: 1 },
-                    duration: 1.2,
-                    scrollTrigger: enter,
-                  }),
-                );
-              if (i === 3)
-                gsap.fromTo(
-                  ".pipe b",
-                  { xPercent: -100 },
-                  {
-                    xPercent: 300,
-                    ease: "none",
-                    stagger: 0.22,
-                    duration: 0.36,
-                    scrollTrigger: { ...trigger, scrub: true },
-                  },
-                );
-            });
-          }
-          const key = (e: KeyboardEvent) => {
-            if (
-              e.target instanceof HTMLInputElement ||
-              e.altKey ||
-              e.ctrlKey ||
-              e.metaKey
-            )
-              return;
-            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-              e.preventDefault();
-              go.current(
-                current.current + (e.key === "ArrowRight" ? dir : -dir),
-              );
-            }
-          };
-          const hash = () => go.current(ids.indexOf(location.hash.slice(1)));
-          const pointer = (e: PointerEvent) => {
-            const cursor = document.querySelector<HTMLElement>(".cursor")!;
-            cursor.style.transform =
-              "translate3d(" + e.clientX + "px," + e.clientY + "px,0)";
-            cursor.style.opacity = (e.target as Element).closest(
-              "button,input,canvas",
-            )
-              ? "0"
-              : "1";
-          };
-          window.addEventListener("keydown", key);
-          window.addEventListener("hashchange", hash);
-          if (wide) window.addEventListener("pointermove", pointer);
-          const raf = requestAnimationFrame(() => {
-            ScrollTrigger.refresh();
-            lenis?.resize();
-            go.current(startIndex, true);
-            if (!wide) vertical();
-          });
-          return () => {
-            cancelAnimationFrame(raf);
-            window.removeEventListener("pointermove", pointer);
-            window.removeEventListener("scroll", vertical);
-            window.removeEventListener("keydown", key);
-            window.removeEventListener("hashchange", hash);
-            gsap.ticker.remove(tick);
-            lenis?.destroy();
-          };
-        },
-      );
-      return () => mm.revert();
-    },
-    { dependencies: [he, reduced], revertOnUpdate: true },
+    const next = [...parts];
+    next[i] = !next[i];
+    if (!next[1]) next[2] = false;
+    update(next);
+  }
+
+  const trace = useRef<SVGPathElement>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    index: number;
+    moved: boolean;
+  } | null>(null);
+  const suppress = useRef(false);
+  function connect(a: number, b: number) {
+    const pair = [a, b];
+    if (pair.includes(0)) {
+      toggle(pair.includes(3) ? 5 : 4);
+      return;
+    }
+    if (pair.includes(1) && pair.includes(2)) {
+      select(null);
+      note("המיקרופונים מותקנים על המטריצה");
+      return;
+    }
+    select(null);
+    note("החיבור למסך עובר דרך לוח הפיתוח");
+  }
+  function pick(i: number) {
+    say("");
+    if (i >= 4 || !parts[i]) {
+      toggle(i);
+      return;
+    }
+    if (selected === null || selected === i) {
+      select(selected === i ? null : i);
+      return;
+    }
+    connect(selected, i);
+  }
+  function begin(e: React.PointerEvent<HTMLButtonElement>, index: number) {
+    if (e.button !== 0) return;
+    suppress.current = false;
+    drag.current = { x: e.clientX, y: e.clientY, index, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function move(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = drag.current;
+    if (
+      !d ||
+      !trace.current ||
+      Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6
+    )
+      return;
+    d.moved = true;
+    const box = trace.current.ownerSVGElement!.getBoundingClientRect(),
+      x = d.x - box.left,
+      y = d.y - box.top,
+      u = e.clientX - box.left,
+      v = e.clientY - box.top;
+    trace.current.setAttribute(
+      "d",
+      "M" +
+        x +
+        " " +
+        y +
+        " C" +
+        x +
+        " " +
+        (y - 65) +
+        " " +
+        u +
+        " " +
+        (v - 65) +
+        " " +
+        u +
+        " " +
+        v,
+    );
+  }
+  function finish(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = drag.current;
+    drag.current = null;
+    trace.current?.removeAttribute("d");
+    if (!d?.moved) return;
+    suppress.current = true;
+    if (e.type === "pointercancel") return;
+    const dest = document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest<HTMLElement>("[data-terminal]")?.dataset.terminal;
+    if (dest !== undefined && +dest !== d.index) connect(d.index, +dest);
+    else select(d.index);
+  }
+  function resetView() {
+    scale(1);
+    spin(false);
+    center((v) => v + 1);
+  }
+  function reset() {
+    clear();
+    resetView();
+    update(full);
+    adjust(50);
+  }
+  function play() {
+    if (mode !== "idle") {
+      stop();
+      return;
+    }
+    if (!complete) {
+      expand(true);
+      note("חסרים במערכת: " + names.filter((_, i) => !parts[i]).join(", "));
+      return;
+    }
+    clear();
+    void start();
+  }
+  const connection =
+    selected === null
+      ? ""
+      : selected !== 0 && !parts[0]
+        ? "יש להוסיף לוח פיתוח"
+        : selected === 0
+          ? "בחרו במיקרופונים או במסך לחיבור או לניתוק"
+          : "בחרו בלוח הפיתוח לחיבור או לניתוק";
+  const status = running
+    ? states[signal] || "שקט"
+    : waiting
+      ? "ממתין להרשאה"
+      : complete
+        ? "מוכן להפעלה"
+        : "חיבור חלקי";
+  const row = (i: number) => (
+    <div
+      className={
+        "row " + (parts[i] ? "added " : "") + (selected === i ? "selected" : "")
+      }
+      key={i}
+      onMouseEnter={() => highlight(i)}
+      onMouseLeave={() => highlight(null)}
+    >
+      <button
+        className="choose"
+        onClick={() => pick(i)}
+        aria-pressed={i < 4 ? selected === i : parts[i]}
+      >
+        <img
+          width="72"
+          height="54"
+          src={assets + "part" + i + ".webp"}
+          alt=""
+        />
+        <span>
+          {names[i]}
+          <small dir="ltr">{details[i]}</small>
+        </span>
+      </button>
+      <button
+        className="check"
+        title={(parts[i] ? "הסרת " : "הוספת ") + names[i]}
+        aria-label={(parts[i] ? "הסרת " : "הוספת ") + names[i]}
+        onClick={() => toggle(i)}
+      >
+        <span>
+          {parts[i] ? <CheckIcon weight="bold" /> : <PlusIcon weight="bold" />}
+        </span>
+      </button>
+    </div>
   );
-  const jump = (i: number) => go.current(i);
   return (
     <>
-      <div className="loader mono" aria-hidden="true">
-        0%
-      </div>
-      <div className="cursor" aria-hidden="true" />
       <header>
-        <button className="brand" onClick={() => jump(0)}>
+        <div className="brand">
           <img
-            width="36"
-            height="36"
             src={import.meta.env.BASE_URL + "signal.svg"}
             alt=""
+            width="42"
+            height="42"
           />
-          {he ? "רמזור שקט" : "Quiet Traffic Light"}
-        </button>
-        <span className="meta mono">
-          {he ? "מערכות ספרתיות" : "Digital Systems"} <span>/</span> 2026
-        </span>
-        <div className="flex items-center">
-          <div className="languages mono" dir="ltr">
-            {["EN", "HE"].map((l, i) => (
-              <button
-                key={l}
-                aria-pressed={he === !!i}
-                onClick={() => {
-                  if (he !== !!i) {
-                    restore.current = current.current;
-                    lang(!!i);
-                  }
-                }}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-          <Action he={he} go={() => jump(5)} reduced={reduced} />
+          <h1>רמזור שקט</h1>
+        </div>
+        <div className="actions">
+          <span className="status" data-signal={signal} role="status">
+            <i />
+            {status}
+          </span>
+          <button
+            className="reset"
+            title="איפוס המערכת"
+            aria-label="איפוס המערכת"
+            onClick={reset}
+          >
+            <ArrowCounterClockwiseIcon />
+            <span>איפוס</span>
+          </button>
+          <button
+            className={"start " + (mode !== "idle" ? "stop" : "")}
+            onClick={play}
+          >
+            {mode === "idle" ? (
+              <PlayIcon weight="fill" />
+            ) : (
+              <StopIcon weight="fill" />
+            )}
+            {running ? "עצירה" : waiting ? "ביטול" : "הפעלה"}
+          </button>
         </div>
       </header>
-      <main className="panorama">
-        <div className="track">
-          {[null, Problem, Idea, Path, Hardware, Results].map((Content, i) => (
-            <section
-              key={ids[i]}
-              aria-label={names[i]}
-              className={i === 0 || i === 3 ? ids[i] : "chapter-" + i}
-              onFocus={(e) => {
-                if (e.target.matches(":focus-visible") && i !== current.current)
-                  go.current(i, true);
+      <main>
+        <aside className={panel ? "expanded" : ""}>
+          <div className="panelHeading">
+            <h2>
+              <CubeIcon />
+              רכיבים
+            </h2>
+            <button
+              className="empty"
+              aria-label="ניקוי משטח העבודה"
+              title="ניקוי משטח העבודה"
+              onClick={() => {
+                update(full.map(() => false));
+                resetView();
               }}
             >
-              <div className="inside" key={String(he)}>
-                <div className="label mono">
-                  <bdi>
-                    {he ? "פרק " : "CH."}0{i + 1}
-                  </bdi>{" "}
-                  / {names[i]}
-                </div>
-                {Content ? (
-                  <Content he={he} />
-                ) : (
-                  <>
-                    <h1 className="max-w-5xl">
-                      <span className="line">
-                        <span>{he ? "רמזור" : "Quiet"}</span>
-                      </span>
-                      <span className="line">
-                        <span>
-                          {he ? "שקט" : "Traffic Light"}
-                          <em>.</em>
-                        </span>
-                      </span>
-                    </h1>
-                    <p>
-                      {he
-                        ? "מערכת FPGA ששומעת את הכיתה, לא את המרצה."
-                        : "An FPGA that hears the class, not the lecturer."}
-                    </p>
-                    <button className="explore mono" onClick={() => jump(1)}>
-                      <span>
-                        <ArrowRightIcon size={23} />
-                      </span>
-                      {he ? "גללו להמשך" : "Scroll to explore"}
-                    </button>
-                  </>
+              <TrashIcon />
+            </button>
+            <button
+              className="close"
+              onClick={() => expand(false)}
+              aria-label="סגירה"
+            >
+              <CaretDownIcon />
+            </button>
+          </div>
+          <div className="list">
+            {[0, 1, 2, 3].map(row)}
+            <h2>
+              <LinkIcon />
+              חיבורים
+            </h2>
+            {[4, 5].map(row)}
+          </div>
+        </aside>
+        <section className="bench" aria-label="משטח עבודה">
+          <div className="workspace" onPointerDown={() => configure(false)}>
+            {!live && (
+              <div className="fallback">
+                {[5, 3, 1, 0, 2, 4].map(
+                  (i) =>
+                    parts[i] && (
+                      <img
+                        key={i}
+                        src={
+                          assets +
+                          (i === 3 ? "screen" + signal : "layer" + i) +
+                          ".webp"
+                        }
+                        alt=""
+                      />
+                    ),
                 )}
               </div>
-              {!i && <Hero he={he} active={active === 0} reduced={reduced} />}
-            </section>
-          ))}
-        </div>
-      </main>
-      <nav aria-label={he ? "פרקים" : "Chapters"}>
-        <div className="progress" />
-        {names.map((n, i) => (
-          <button
-            key={i}
-            onClick={() => jump(i)}
-            aria-current={active === i ? "step" : undefined}
-          >
-            <span className="mono">0{i + 1}</span>
-            <span className="max-md:sr-only">{n}</span>
+            )}
+            {!failed && (
+              <Boundary fail={fail}>
+                <Suspense fallback={null}>
+                  <Scene
+                    parts={parts}
+                    signal={signal}
+                    selected={selected}
+                    hover={hover}
+                    pick={pick}
+                    rotate={rotate}
+                    zoom={zoom}
+                    home={home}
+                    ready={ready}
+                    fail={fail}
+                  />
+                </Suspense>
+              </Boundary>
+            )}
+            {[3, 2, 0].map((n, j) => (
+              <div
+                key={n}
+                className={"pin pin" + j + (selected === n ? " chosen" : "")}
+                hidden={!parts[n] || !live || rotate}
+              >
+                <span data-terminal={n} onClick={() => pick(n)} />
+                <button
+                  data-terminal={n}
+                  onPointerDown={(e) => begin(e, n)}
+                  onPointerMove={move}
+                  onPointerUp={finish}
+                  onPointerCancel={finish}
+                  aria-pressed={selected === n}
+                  onClick={(e) => {
+                    if (!suppress.current || e.detail === 0) pick(n);
+                    suppress.current = false;
+                  }}
+                >
+                  {["מסך", "מיקרופונים", "DE10-Lite"][j]}
+                </button>
+              </div>
+            ))}
+            <svg className="trace" aria-hidden="true">
+              <path
+                ref={trace}
+                fill="none"
+                stroke="#255af5"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+            </svg>
+            {!parts.some(Boolean) && (
+              <button className="blank" onClick={reset}>
+                <PlusIcon />
+                הוספת כל הרכיבים
+              </button>
+            )}
+          </div>
+          {live && (
+            <div className="view" role="group" aria-label="תצוגת המודל">
+              <button
+                title="הגדלה"
+                aria-label="הגדלה"
+                disabled={zoom >= 1.6}
+                onClick={() => scale((z) => Math.min(z + 0.15, 1.6))}
+              >
+                <PlusIcon />
+              </button>
+              <button
+                title="הקטנה"
+                aria-label="הקטנה"
+                disabled={zoom <= 0.55}
+                onClick={() => scale((z) => Math.max(z - 0.15, 0.55))}
+              >
+                <MinusIcon />
+              </button>
+              <button title="מרכוז" aria-label="מרכוז" onClick={resetView}>
+                <ArrowsOutSimpleIcon />
+              </button>
+              <button
+                title="סיבוב אוטומטי"
+                aria-label="סיבוב אוטומטי"
+                aria-pressed={rotate}
+                onClick={() => spin(!rotate)}
+              >
+                <ArrowsClockwiseIcon />
+              </button>
+            </div>
+          )}
+          <button className="open" onClick={() => expand(true)}>
+            <CubeIcon />
+            רכיבים
           </button>
-        ))}
-        <div className="arrows">
-          {[-1, 1].map((d) => (
-            <button
-              key={d}
-              aria-label={
-                d === 1 ? (he ? "הבא" : "Next") : he ? "הקודם" : "Previous"
-              }
-              disabled={active + d < 0 || active + d > 5}
-              onClick={() => jump(active + d)}
-            >
-              {d === 1 ? <ArrowRightIcon /> : <ArrowLeftIcon />}
-            </button>
-          ))}
-        </div>
-      </nav>
+          <div className="lower">
+            {error || hint || connection ? (
+              <div className="notice" role="alert">
+                {error || hint || connection}
+                <button
+                  aria-label="סגירת הודעה"
+                  onClick={() => {
+                    clear();
+                    if (error) stop();
+                  }}
+                >
+                  <XIcon />
+                </button>
+              </div>
+            ) : (
+              live &&
+              parts.some(Boolean) && (
+                <div className="drag">
+                  <HandGrabbingIcon />
+                  גררו לסיבוב <span>·</span> לחצו על שני רכיבים לחיבור או לניתוק
+                </div>
+              )
+            )}
+            <div className="sound">
+              <div className="mic">
+                {running ? (
+                  <MicrophoneIcon weight="fill" />
+                ) : (
+                  <MicrophoneSlashIcon />
+                )}
+                <span>עוצמת קול</span>
+              </div>
+              <div
+                className="meter"
+                role="meter"
+                aria-label="עוצמת קול יחסית"
+                aria-valuenow={level}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                dir="ltr"
+              >
+                {Array.from({ length: 36 }, (_, i) => (
+                  <i key={i} data-signal={i * 100 < level * 36 ? signal : -1} />
+                ))}
+              </div>
+              <output dir="ltr">{level}%</output>
+              <button
+                className="settings"
+                title="רגישות המיקרופון"
+                aria-label="רגישות המיקרופון"
+                aria-expanded={settings}
+                onClick={() => configure(!settings)}
+              >
+                <SlidersHorizontalIcon />
+              </button>
+              {settings && (
+                <div className="controls">
+                  <label htmlFor="gain">
+                    רגישות המיקרופון <bdi>{sensitivity}%</bdi>
+                  </label>
+                  <input
+                    type="range"
+                    id="gain"
+                    value={sensitivity}
+                    onChange={(e) => adjust(+e.target.value)}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      </main>
     </>
   );
 }

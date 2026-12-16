@@ -106,8 +106,10 @@ export function model() {
     c.fillRect(0, 0, 256, 256);
   });
   function shadow(g: T.Group, w: number, h: number, y: number) {
-    plane(g, [3, y, 4], w * 1.62, h * 1.58, shade, false, 0.32);
-    plane(g, [6, y - 0.1, 7], w * 2.25, h * 2.05, shade, false, 0.16);
+    plane(g, [3, y, 4], w * 1.62, h * 1.58, shade, false, 0.32).raycast =
+      () => {};
+    plane(g, [6, y - 0.1, 7], w * 2.25, h * 2.05, shade, false, 0.16).raycast =
+      () => {};
   }
   const d = group(50, 9, 52, -0.08);
   shadow(d, 110, 87, -9);
@@ -302,35 +304,40 @@ export function model() {
         }
     }),
   );
+  const mics = group(0, 0, 0);
+  b.add(mics);
   for (const z of [-10.15, 10.15]) {
-    cyl(b, [0, 16, z], 7, 1.6, "#443998", true);
-    box(b, [0, 16, z + 1.6], [5, 4, 1.8], metal, 0.35);
-    cyl(b, [0, 16, z + 2.6], 0.55, 0.2, black, true);
+    cyl(mics, [0, 16, z], 7, 1.6, "#443998", true);
+    box(mics, [0, 16, z + 1.6], [5, 4, 1.8], metal, 0.35);
+    cyl(mics, [0, 16, z + 2.6], 0.55, 0.2, black, true);
     for (const side of [-1, 1])
       for (let i = 0; i < 3; i++) {
         const x = side * 4.6,
           y = 13 + 3 * i;
-        cyl(b, [x, y, z + 1], 1, 1, gold, true);
-        box(b, [x, 9, z - i * 2], [0.65, 10, 0.65], gold);
+        cyl(mics, [x, y, z + 1], 1, 1, gold, true);
+        box(mics, [x, 9, z - i * 2], [0.65, 10, 0.65], gold);
       }
   }
-  function wire(points: V[], color: string, r = 0.68) {
+  function wire(g: T.Group, points: V[], color: string, r = 0.68) {
     const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
-    add(d, new T.TubeGeometry(path, 64, r, 9, false), [0, 0, 0], color);
+    add(g, new T.TubeGeometry(path, 64, r, 9, false), [0, 0, 0], color);
   }
   d.updateMatrixWorld();
   b.updateMatrixWorld();
   function rel(x: number, y: number, z: number): V {
     return d.worldToLocal(b.localToWorld(new T.Vector3(x, y, z))).toArray();
   }
+  const jumpers = group(0, 0, 0);
+  d.add(jumpers);
   ["#df3528", "#ed7f10", "#f0b612", "#148868", "#1558cc", "#442677"].forEach(
     (color, i) => {
       const x = -24 + [0, 0, 2.54, 2.54, 35.56, 35.56][i],
         z = -35.27 + (i % 2) * 2.54;
       const target = rel(-12 + i * 4, 10, i % 2 ? 11 : -11);
-      box(d, [x, 12, z], [2.4, 8, 2.4], black);
-      box(d, target, [2.2, 9, 2.2], black);
+      box(jumpers, [x, 12, z], [2.4, 8, 2.4], black);
+      box(jumpers, target, [2.2, 9, 2.2], black);
       wire(
+        jumpers,
         [
           [x, 16, z],
           [x, 30 + i, z - 3],
@@ -385,10 +392,13 @@ export function model() {
     return bulb;
   });
   box(m, [74, 26.7, 4.6], [2, 0.65, 0.4], white);
-  box(d, [41, 7, -52], [27, 13, 19], "#17191c", 2);
+  const vga = group(0, 0, 0);
+  d.add(vga);
+  box(vga, [41, 7, -52], [27, 13, 19], "#17191c", 2);
   for (let i = 0; i < 5; i++)
-    box(d, [41, 7, -62 - i * 2], [12 - i, 9 - i, 1.3], black);
+    box(vga, [41, 7, -62 - i * 2], [12 - i, 9 - i, 1.3], black);
   wire(
+    vga,
     [
       [41, 7, -68],
       [53, 0, -92],
@@ -413,5 +423,7 @@ export function model() {
     groups[Number(id)].add(mesh);
     list.forEach((o) => o.dispose());
   }
-  return { root, lights };
+  const parts = [d, b, mics, m, jumpers, vga];
+  parts.forEach((g, i) => (g.userData.part = i));
+  return { root, lights, parts };
 }
