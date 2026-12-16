@@ -17,7 +17,6 @@ import { createRoot } from "react-dom/client";
 import {
   ArrowCounterClockwiseIcon,
   ArrowsOutSimpleIcon,
-  CheckIcon,
   PlusIcon,
   MinusIcon,
   PlayIcon,
@@ -330,22 +329,24 @@ function App() {
             src={assets + "part" + i + ".webp"}
             alt=""
           />
-          <b dir="ltr">×{[1, 1, 2, 1, 6, 1][i]}</b>
         </span>
         <span className="tag">
-          {names[i]}
-          <small dir="ltr">{details[i]}</small>
+          <span className="ticket">
+            {names[i]}
+            <small dir="ltr">
+              {details[i]} ×{[1, 1, 2, 1, 6, 1][i]}
+            </small>
+          </span>
         </span>
       </button>
       <button
         className="check"
+        aria-pressed={parts[i]}
         title={(parts[i] ? "הסרת " : "הוספת ") + names[i]}
         aria-label={(parts[i] ? "הסרת " : "הוספת ") + names[i]}
         onClick={() => toggle(i)}
       >
-        <span>
-          {parts[i] ? <CheckIcon weight="bold" /> : <PlusIcon weight="bold" />}
-        </span>
+        <span>{parts[i] ? i + 1 : <PlusIcon weight="bold" />}</span>
       </button>
     </div>
   );

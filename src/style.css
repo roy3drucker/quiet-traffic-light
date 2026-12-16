@@ -8,7 +8,7 @@
   --gray: #617089;
   --edge: #dfe4ec;
   --head: 80px;
-  --side: clamp(290px, 23vw, 360px);
+  --side: clamp(268px, 20vw, 300px);
   --shadow: 0 4px 16px #17244d08, 0 1px 3px #17244d08;
 }
 button {
@@ -878,140 +878,235 @@ input {
   }
 }
 
-/* Equipment cabinet */
-:root {
-  --side: clamp(316px, 24vw, 376px);
-}
+/* Open powder-coated steel shelving */
 aside#parts {
-  padding: 0 8px 9px;
-  border: 1px solid #98a4b3;
-  background: linear-gradient(90deg, #aebac9, #dee5ec 3%, #c7d0da 96%, #a5b0bf);
-  border-radius: 16px;
+  --rail: linear-gradient(
+    90deg,
+    #8f9cab,
+    #e8eef4 18%,
+    #bdc8d5 55%,
+    #95a4b4 85%,
+    #647586
+  );
+  padding: 0 9px 4px;
+  border: 1px solid #647182;
+  background:
+    var(--rail) left/9px 100% no-repeat,
+    var(--rail) right/9px 100% no-repeat,
+    #82909e;
+  border-radius: 9px 9px 5px 5px;
   box-shadow:
-    inset 0 2px 2px #fff9,
-    0 6px 14px #243c5a12;
+    0 5px 10px #1a28411c,
+    inset 0 -3px #586473;
 }
 #parts .panelHeading {
   position: sticky;
   top: 0;
-  z-index: 1;
-  margin: 0 -8px;
-  padding: 4px 8px;
-  background: linear-gradient(#fff, #e6ebf1);
-  border-bottom: 1px solid #acb6c3;
+  z-index: 2;
+  margin: 0 -9px;
+  padding: 2px 6px;
+  background: linear-gradient(#f2f6fa, #d8e0e9 80%, #c4ced9);
+  box-shadow:
+    inset 0 1px white,
+    inset 0 -1px #8696a6;
 }
 #parts h2 {
-  font-size: 20px;
-  gap: 7px;
+  font-size: 18px;
+  gap: 6px;
   white-space: nowrap;
+  padding-inline: 6px;
 }
 #parts .list {
-  margin-top: 7px;
-  background: #697686;
-  border: 1px solid #768393;
-  border-radius: 8px;
-  display: grid;
-  gap: 3px;
-  padding: 2px;
+  background: #748291;
 }
 #parts .row {
-  height: clamp(76px, calc((100dvh - var(--head) - 153px) / 6), 108px);
-  border-radius: 6px;
-  background: linear-gradient(#f6f8fb, #e0e6ed);
+  --lip: 9px;
+  --depth: 12px;
+  position: relative;
+  isolation: isolate;
+  height: clamp(79px, calc((100dvh - var(--head) - 119px) / 6), 112px);
+  padding: 0 6px var(--lip) 3px;
+  background:
+    linear-gradient(
+      90deg,
+      #677889 0,
+      #95a4b4 4%,
+      transparent 4%,
+      transparent 96%,
+      #a8b6c6 96%,
+      #657586
+    ),
+    linear-gradient(#808e9f, #acbac9 23%, #c0ccda 78%, #afbcca);
   box-shadow:
-    inset 0 1px 1px white,
-    inset 0 -2px 1px #aab6c6;
-  padding: 6px 4px 7px 1px;
+    inset 0 7px 13px #0f233c50,
+    inset 0 -1px #4e6076;
 }
-#parts .row.selected {
-  box-shadow: inset 0 0 0 2px var(--blue);
-  background: #dce7ff;
+#parts .row::before,
+#parts .row::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+#parts .row::before {
+  bottom: var(--lip);
+  height: var(--depth);
+  clip-path: polygon(4% 0, 96% 0, 100% 100%, 0 100%);
+  background: linear-gradient(#b8c4d0, #e6edf4);
+}
+#parts .row::after {
+  bottom: 0;
+  height: var(--lip);
+  background: linear-gradient(#fff, #d1dbe6 24%, #b0bdcc 86%, #718294);
+  border-radius: 2px;
+  box-shadow: 0 2px 4px #21324855;
 }
 .choose {
   flex: 1;
   align-self: stretch;
   min-width: 0;
-  gap: 8px;
-  padding: 0 3px;
-  border-radius: 4px;
+  gap: 7px;
+  padding: 0 2px;
+  align-items: flex-end;
 }
 .bin {
-  width: 42%;
-  height: 100%;
+  flex: 1;
   position: relative;
+  height: 100%;
   display: grid;
-  place-items: center;
-  border-radius: 6px;
-  background: linear-gradient(#aab6c6, #e1e8f1 82%, #f9fcff);
-  box-shadow:
-    inset 0 3px 6px #1a2c4340,
-    0 1px white;
-  border: 1px solid #99a6b5;
+  place-items: end center;
+}
+.bin:before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 95%;
+  height: 13px;
+  background: radial-gradient(ellipse, #17253880, transparent 70%);
 }
 #parts .bin img {
   position: absolute;
-  width: 90%;
-  height: 90%;
+  width: 94%;
+  height: 83%;
+  bottom: 5px;
   object-fit: contain;
-  filter: drop-shadow(0 3px 2px #15284230);
+  object-position: center bottom;
+  filter: drop-shadow(1px 3px 2px #0d172c47);
   transition: transform 0.22s ease;
 }
-.choose:hover img {
-  transform: translateY(-2px) scale(1.06);
-}
-.bin b {
-  position: absolute;
-  bottom: 2px;
-  left: 2px;
-  background: #243044;
-  color: white;
-  font: 700 11px/16px monospace;
-  border-radius: 4px;
-  padding: 0 4px;
+.choose:hover img,
+.selected .bin img {
+  transform: translateY(-3px) scale(1.04);
 }
 .tag {
-  flex: 1;
-  background: #fffdf5;
-  color: #1b2739;
-  white-space: nowrap;
-  font-size: 17px;
-  font-weight: 800;
-  line-height: 1.2;
-  padding: 5px 2px;
-  border: 2px solid #9aa6b3;
+  width: 94px;
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: 7px;
+  transform-origin: 50% 0;
+  transition: transform 0.24s ease;
+}
+.row:nth-child(odd) .tag {
+  transform: rotate(-1deg);
+}
+.row:nth-child(even) .tag {
+  transform: rotate(1deg);
+}
+#parts .choose:hover .tag {
+  transform: rotate(-3deg);
+}
+.tag:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 38px;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: linear-gradient(90deg, #4f5c69, #e6edf5);
+  box-shadow: 1px 1px 1px #28384833;
+}
+.ticket {
+  position: relative;
+  display: block;
+  width: 100%;
+  background: linear-gradient(115deg, #fffef7, #f8f4e8);
+  color: #182334;
+  border: 1px solid #b4b3a8;
   border-radius: 4px;
   box-shadow:
-    0 1px white,
-    inset 0 2px 3px #4938131a,
-    0 -1px 1px #fff;
-  position: relative;
+    0 2px 3px #15243738,
+    inset 0 1px white;
+  padding: 9px 1px 5px;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  line-height: 1.15;
 }
-.tag small {
+.ticket:before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid #abb0ac;
+  background: #495969;
+  box-shadow: 0 1px white;
+}
+.ticket small {
   display: block;
-  color: #546075;
-  font: 600 12px/1.3 monospace;
+  color: #495361;
+  font: 600 11px/1.25 monospace;
   margin-top: 3px;
 }
+.selected .ticket {
+  outline: 2px solid var(--blue);
+  background: #eef4ff;
+}
 #parts .check {
-  width: 36px;
+  width: 32px;
+  align-self: center;
 }
 #parts .check span {
-  background: #fff;
-  border: 1px solid #94a2b6;
+  background: #f5f8fc;
+  border: 1px solid #75889a;
+  box-shadow:
+    0 2px 2px #13284038,
+    inset 0 1px #ffffff78;
+  width: 23px;
+  height: 23px;
+  color: #394b63;
+  font-size: 14px;
+  font-weight: 800;
 }
 #parts .added .check span {
-  background: var(--blue);
-  border-color: #2452ce;
+  background: #255af5;
+  color: white;
+  border-color: #1e49c5;
+}
+#parts .check:hover span {
+  outline: 2px solid white;
+}
+#parts .row:not(.added) img {
+  opacity: 0.55;
 }
 @media (max-width: 760px) {
   #parts.expanded {
-    border-radius: 16px 16px 0 0;
-    max-height: 82dvh;
+    border-radius: 9px 9px 0 0;
+    max-height: 84dvh;
+    width: min(268px, 100%);
+    right: 8px;
+    left: auto;
+  }
+  #parts .row {
+    height: clamp(74px, 10.7dvh, 91px);
   }
   #parts h2 {
     margin-inline-end: auto;
-  }
-  #parts .row {
-    height: clamp(72px, 9.8dvh, 90px);
   }
 }
