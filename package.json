@@ -1,7 +1,7 @@
 {
   "name": "quiet-traffic-light",
   "version": "1.0.0",
-  "description": "Hebrew interactive electronics lab with a microphone-driven traffic light",
+  "description": "Interactive 3D electronics lab with a microphone-driven quiet traffic light",
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "dev": "vite",

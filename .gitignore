@@ -5,3 +5,5 @@ ref.jpg
 board.jpg
 *.local
 *.tsbuildinfo
+.DS_Store
+Thumbs.db
